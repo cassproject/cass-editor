@@ -628,7 +628,6 @@ export default {
                  jsonObj["@type"].indexOf("ConceptScheme") !== -1 ||
                  jsonObj["@type"].indexOf("ProgressionModel") !== -1 ||
                  jsonObj["@type"].indexOf("Collection") !== -1)) {
-                
                 // Extract embedded items based on type
                 var embeddedItems = jsonObj["ceterms:competencies"] || 
                                    jsonObj["ceasn:competencies"] ||
@@ -638,7 +637,7 @@ export default {
                 // Build framework object (everything except the embedded items)
                 var framework = {};
                 for (var key in jsonObj) {
-                    if (jsonObj.hasOwnProperty(key) &&
+                    if (Object.prototype.hasOwnProperty.call(jsonObj, key) &&
                         key !== "ceterms:competencies" && 
                         key !== "ceasn:competencies" &&
                         key !== "skos:hasTopConcept" &&
@@ -1583,64 +1582,89 @@ export default {
             return new Promise((resolve, reject) => {
                 var appStore = useAppStore();
                 appStore.setImportTransition('process');
-                var formData = new FormData();
-                if (importData != null && importData !== undefined) {
-                    // CTDL-ASN Import Fix: Convert embedded to @graph before sending to backend
-                    // The backend expects @graph structure, but CTDL-ASN spec allows embedded competencies
-                    var convertedData = this.convertToGraphStructure(importData);
-                    formData.append('data', JSON.stringify(convertedData));
-                } else {
-                    var file = this.importFile[0];
-                    formData.append('file', file);
-                }
-                var identity = EcIdentityManager.default.ids[0];
-                if (identity != null) {
-                    formData.append('owner', identity.ppk.toPk().toPem()); 
-                }
                 let me = this;
-                appStore.setImportAllowCancel(true);
-                appStore.setImportFramework(null);
-                EcRemote.postInner(this.repo.selectedServer, "ctdlasn", formData, null, async function(data) {
-                    var appStore = useAppStore();
-                    appStore.setImportAllowCancel(false);
-                    var framework;
-                    if (EcRepository.cache) {
-                        delete EcRepository.cache[data];
+
+                // Sends the file's JSON-LD to the server, after converting an embedded structure to @graph
+                var sendData = function(jsonData) {
+                    // CTDL-ASN Import Fix: Convert embedded to @graph before sending to backend
+                    var convertedData = me.convertToGraphStructure(jsonData);
+                    var formData = new FormData();
+                    formData.append('data', JSON.stringify(convertedData));
+                    var identity = EcIdentityManager.default.ids[0];
+                    if (identity != null) {
+                        formData.append('owner', identity.ppk.toPk().toPem());
                     }
-                    if (me.conceptMode || me.progressionMode) {
-                        framework = await EcConceptScheme.get(data);
-                    } else {
-                        framework = await EcFramework.get(data);
+                    appStore.setImportAllowCancel(true);
+                    appStore.setImportFramework(null);
+                    EcRemote.postInner(me.repo.selectedServer, "ctdlasn", formData, null, async function(data) {
+                        var appStore = useAppStore();
+                        appStore.setImportAllowCancel(false);
+                        var framework;
+                        if (EcRepository.cache) {
+                            delete EcRepository.cache[data];
+                        }
+                        if (me.conceptMode || me.progressionMode) {
+                            framework = await EcConceptScheme.get(data);
+                        } else {
+                            framework = await EcFramework.get(data);
+                            appStore.setImportFramework(framework);
+                        }
+                        useEditorStore().setFramework(framework);
                         appStore.setImportFramework(framework);
-                    }
-                    useEditorStore().setFramework(framework);
-                    appStore.setImportFramework(framework);
-                    me.spitEvent("importFinished", framework.shortId(), "importPage");
-                    if (me.importFile != null) {
-                        me.importFile.splice(0, 1);
-                    }
-                    if (me.importFile && me.importFile.length > 0) {
-                        me.firstImport = false;
-                        me.analyzeImportFile();
-                    } else {
-                        me.importSuccess();
-                        resolve();
-                    }
-                }, function(failure) {
-                    var appStore = useAppStore();
-                    appStore.setImportTransition('process');
-                    appStore.setImportStatus("Import failed. Check your import file for any errors.");
-                    appLog(failure.statusText);
-                    appStore.addImportError(failure);
-                    reject(failure.statusText);
-                }).catch((err) => {
-                    var appStore = useAppStore();
-                    appStore.setImportTransition('process');
-                    appStore.setImportStatus("Import failed. Check your import file for any errors.");
-                    appLog(err);
-                    appStore.addImportError(err);
-                    reject(err);
-                });
+                        me.spitEvent("importFinished", framework.shortId(), "importPage");
+                        if (me.importFile != null) {
+                            me.importFile.splice(0, 1);
+                        }
+                        if (me.importFile && me.importFile.length > 0) {
+                            me.firstImport = false;
+                            me.analyzeImportFile();
+                        } else {
+                            me.importSuccess();
+                            resolve();
+                        }
+                    }, function(failure) {
+                        var appStore = useAppStore();
+                        appStore.setImportTransition('process');
+                        appStore.setImportStatus("Import failed. Check your import file for any errors.");
+                        appLog(failure.statusText);
+                        appStore.addImportError(failure);
+                        reject(failure.statusText);
+                    }).catch((err) => {
+                        var appStore = useAppStore();
+                        appStore.setImportTransition('process');
+                        appStore.setImportStatus("Import failed. Check your import file for any errors.");
+                        appLog(err);
+                        appStore.addImportError(err);
+                        reject(err);
+                    });
+                };
+
+                if (importData != null && importData !== undefined) {
+                    // URL import - data already parsed
+                    sendData(importData);
+                } else {
+                    // File upload - read and parse it first, so an embedded structure can be converted too
+                    var file = this.importFile[0];
+                    var reader = new FileReader();
+                    reader.onload = function(e) {
+                        var jsonData;
+                        try {
+                            jsonData = JSON.parse(e.target.result);
+                        } catch (error) {
+                            appStore.setImportTransition('process');
+                            appStore.addImportError("Failed to parse JSON file: " + error);
+                            reject(new Error("Failed to parse JSON file: " + error));
+                            return;
+                        }
+                        sendData(jsonData);
+                    };
+                    reader.onerror = function() {
+                        appStore.setImportTransition('process');
+                        appStore.addImportError("Failed to read file");
+                        reject(new Error("Failed to read file"));
+                    };
+                    reader.readAsText(file, "UTF-8");
+                }
                 if (me.conceptMode || me.progressionMode) {
                     if (me.importFileType === 'ctdlasnjsonldprogression') {
                         appStore.setImportStatus("Importing Progression Model");
