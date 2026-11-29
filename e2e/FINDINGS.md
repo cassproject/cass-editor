@@ -34,6 +34,7 @@ passed" — at which point remove the `test.fail()` line.
 | RDF Quads / RDF+XML / Turtle exports contained "undefined" | `stores/editor.js` `getThing` |
 | Cancelling an import left the previous CSV's columns in the mapping | `stores/app.js` `clearImport` |
 | Removing a badge was not saved (and left the assertion undecryptable) | `AssertionEditor.vue` `revokeBadge` |
+| With single sign-on, evidence added to a claim just made was not listed, and a second "I can" / "I can't" click did not remove it; Enter on an empty evidence box saved an empty item | `AssertionEditor.vue` |
 | Launching a plugin from the side nav threw; two route checks never matched | `SideNav.vue`, `App.vue` (`$route.name` with Vue Router 4) |
 | Plugin container heading never rendered | `PluginContainer.vue` |
 | Unused computeds reading store members that do not exist (`showImportInfoModal`, `getSubjectName`, `frameworkSearchTerm`) removed | `ImportError.vue`, `AssertionEditor.vue`, `Crosswalk.vue` |
