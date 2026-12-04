@@ -94,6 +94,38 @@ export async function readAssertion(page, id) {
 }
 
 /**
+ * Makes the page behave as it does under single sign-on, where its identity is a key facade with
+ * no private key: the server decrypts the encrypted values it returns, but values the page itself
+ * encrypted cannot be read back from the objects it holds (copies fetched from the server can be
+ * read). Lasts until the next page load.
+ */
+export async function emulateSingleSignOnDecryption(page) {
+    await page.evaluate(() => {
+        // A non-enumerable mark: it follows the object through Vue proxies but is not saved.
+        const madeHere = Symbol('encrypted in this page');
+        const mark = (v) => Object.defineProperty(v, madeHere, { value: true, enumerable: false });
+        const encryptValueActual = EcEncryptedValue.encryptValueActual;
+        EcEncryptedValue.encryptValueActual = function (v, ...rest) {
+            mark(v);
+            return encryptValueActual.call(this, v, ...rest);
+        };
+        const copyFrom = EcEncryptedValue.prototype.copyFrom;
+        EcEncryptedValue.prototype.copyFrom = function (that, ...rest) {
+            const result = copyFrom.call(this, that, ...rest);
+            if (that != null && that[madeHere]) mark(this);
+            return result;
+        };
+        const decryptSecret = EcEncryptedValue.prototype.decryptSecret;
+        EcEncryptedValue.prototype.decryptSecret = function (eim) {
+            if (this[madeHere] && this.decryptedSecret == null) {
+                return Promise.reject(new Error('Could not decrypt secret.'));
+            }
+            return decryptSecret.call(this, eim);
+        };
+    });
+}
+
+/**
  * Runs fn(app, page) as another user in a separate browser context (its own storage, so the main
  * page's login is untouched), then closes the context. Returns fn's result.
  */

@@ -1,7 +1,7 @@
 // TEST-CASES.md §11 Assertions (ASSN-01 … ASSN-05).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
-import { asUser, assertionEditor, assertionsAbout, publicKeyOf, readAssertion, seedAssertion, startManagingAssertions } from '../support/assertions.js';
+import { asUser, assertionEditor, assertionsAbout, emulateSingleSignOnDecryption, publicKeyOf, readAssertion, seedAssertion, startManagingAssertions } from '../support/assertions.js';
 import { openSeededFramework } from '../support/sharing.js';
 
 const canButton = (editor) => editor.locator('[data-id="positiveAssertionButton"]');
@@ -105,6 +105,70 @@ test.describe('Assertions', () => {
 
         expect(problems(console)).toEqual([]);
     });
+
+    // Under single sign-on the page cannot decrypt the values it encrypted itself (see
+    // emulateSingleSignOnDecryption), so the claim it just made must not need decrypting.
+    for (const sso of [false, true]) {
+        test(`ASSN-01 evidence is listed and a second click removes the claim${sso ? ' (single sign-on)' : ''} @P0`, async ({ app, page, account, console }) => {
+            test.slow();
+            await app.login(account);
+            const fw = await openManagedFramework(app, page, ['Claim kept', 'Claim withdrawn']);
+            if (sso) await emulateSingleSignOnDecryption(page);
+            const keptId = fw.competencies['Claim kept'];
+            const withdrawnId = fw.competencies['Claim withdrawn'];
+            const kept = assertionEditor(page, keptId);
+            const withdrawn = assertionEditor(page, withdrawnId);
+
+            // Evidence typed key by key and confirmed with Enter is listed under the competency.
+            await canButton(kept).click();
+            await expect(canButton(kept)).toHaveClass(/\bactive\b/);
+            const reason = unique('wired the panel');
+            await evidenceInput(kept).click();
+            await evidenceInput(kept).pressSequentially(reason);
+            await evidenceInput(kept).press('Enter');
+            await expect(kept.locator('[data-id="evidenceElement"]')).toHaveText([`"${reason}"`]);
+            await expect(evidenceInput(kept)).toHaveValue('');
+            // Enter on an empty box adds nothing.
+            await evidenceInput(kept).press('Enter');
+            await expect.poll(async () => (await assertionsAbout(page, keptId))[0].evidence).toEqual([reason]);
+            await expect(kept.locator('[data-id="evidenceElement"]')).toHaveCount(1);
+
+            // "I can't", then "I can't" again: the claim is gone, in the UI and on the server.
+            await cantButton(withdrawn).click();
+            await expect(cantButton(withdrawn)).toHaveClass(/\bactive\b/);
+            await assertionsAbout(page, withdrawnId);
+            await cantButton(withdrawn).click();
+            await expect(cantButton(withdrawn)).not.toHaveClass(/\bactive\b/);
+            await expect(evidenceInput(withdrawn)).toHaveCount(0);
+            await expect.poll(async () => (await assertionsAbout(page, withdrawnId, { min: 0 })).length).toBe(0);
+
+            // "I can", then "I can" again, behaves the same way.
+            await canButton(withdrawn).click();
+            await expect(canButton(withdrawn)).toHaveClass(/\bactive\b/);
+            await assertionsAbout(page, withdrawnId);
+            await canButton(withdrawn).click();
+            await expect(canButton(withdrawn)).not.toHaveClass(/\bactive\b/);
+            await expect.poll(async () => (await assertionsAbout(page, withdrawnId, { min: 0 })).length).toBe(0);
+
+            // Removing the evidence works on the claim just made, too.
+            await kept.locator('[data-id="removeEvidenceButton"]').click();
+            await expect(kept.locator('[data-id="evidenceElement"]')).toHaveCount(0);
+            await expect.poll(async () => (await assertionsAbout(page, keptId))[0].evidence).toEqual([]);
+            await evidenceInput(kept).fill(reason);
+            await evidenceInput(kept).press('Enter');
+            await expect(kept.locator('[data-id="evidenceElement"]')).toHaveText([`"${reason}"`]);
+            await expect.poll(async () => (await assertionsAbout(page, keptId))[0].evidence).toEqual([reason]);
+
+            // After a reload the evidence is still listed and the withdrawn claim stays withdrawn.
+            await openSeededFramework(app, page, fw.id, 'Claim kept');
+            await startManagingAssertions(page);
+            await expect(canButton(assertionEditor(page, keptId))).toHaveClass(/\bactive\b/);
+            await expect(assertionEditor(page, keptId).locator('[data-id="evidenceElement"]')).toHaveText([`"${reason}"`]);
+            await expect(canButton(assertionEditor(page, withdrawnId))).not.toHaveClass(/\bactive\b/);
+            await expect(cantButton(assertionEditor(page, withdrawnId))).not.toHaveClass(/\bactive\b/);
+            expect(problems(console)).toEqual([]);
+        });
+    }
 
     test('ASSN-02 evidence and badge @P1', async ({ app, page, browser, account, otherAccount, console }) => {
         // Two logins, a reload, the timeline and a share of all the user's assertions.
