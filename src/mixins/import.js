@@ -1711,6 +1711,12 @@ export default {
                     var f = new EcFramework();
                     appStore.setImportFramework(null);
                     for (var i = 0; i < competencies.length; i++) {
+                        // TabStructuredImport uses each line's leading spaces/tabs for the hierarchy
+                        // but keeps them in the name; the indentation is not part of the name.
+                        let name = competencies[i].getName();
+                        if (typeof name === 'string' && name !== name.trim()) {
+                            competencies[i].setName(name.trim());
+                        }
                         EcRepository.cache[competencies[i].shortId()] = competencies[i];
                         f.addCompetency(competencies[i].shortId());
                     }
