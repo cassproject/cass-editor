@@ -234,15 +234,7 @@ async function dragNodeOnce(page, fromId, { parent, index }, over, pickupTimeout
 }
 
 /**
- * SERVER / ENVIRONMENT (reported): on a freshly created CaSS index the editor's assertion search
- * (sorted on a field Elasticsearch mapped as text) fails with HTTP 400 "Fielddata is disabled on
- * [__anonymous_] in [schema.cassproject.org.0.4.assertion]", logged as two console errors. It does
- * not come from the flows under test.
+ * problems(log) (fixtures.js). List searches sort with unmapped_type "keyword", so they no longer
+ * fail on indices without the sort field (cassproject/CASS#646); nothing is filtered out.
  */
-export const ASSERTION_SORT_ERRORS = [
-    /Fielddata is disabled on \[__anonymous_\] in \[schema\.cassproject\.org\.0\.4\.assertion\]/,
-    /Failed to load resource: the server responded with a status of 400 \(Bad Request\)/,
-];
-
-/** problems(log) (fixtures.js) minus the assertion-sort console errors above. */
-export const consoleProblems = (log) => problems(log).filter((text) => !ASSERTION_SORT_ERRORS.some((re) => re.test(text)));
+export const consoleProblems = (log) => problems(log);

@@ -82,4 +82,4 @@ pass unencoded base64 values that contain a literal `+`.
 - [cassproject/cass-npm#541](https://github.com/cassproject/cass-npm/issues/541) — `EcRepository.multiget` refetches every id when caching is off.
 - [cassproject/CASS#644](https://github.com/cassproject/CASS/issues/644) — configurations with custom properties vanish from search (index at its 1000-field limit; known-bug test in CFG-04). Likely the same cause: a `multiput` of such a configuration returns `[]` and stores nothing.
 - [cassproject/CASS#645](https://github.com/cassproject/CASS/issues/645) — multiPut stalls for an object sharing type and guid with an existing one under another host.
-- [cassproject/CASS#646](https://github.com/cassproject/CASS/issues/646) — assertion search fails with "Fielddata is disabled" on a fresh assertion index.
+- [cassproject/CASS#646](https://github.com/cassproject/CASS/issues/646) — list searches failed with "Fielddata is disabled" on a fresh index. Fixed in the editor: the list sorts use `unmapped_type: "keyword"` instead of `"text"`, and the taxonomy and crosswalk tests no longer filter the error out.
