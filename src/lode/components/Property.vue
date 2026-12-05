@@ -244,7 +244,7 @@ TO DO MAYBE: Separate out property by editing or not.
                         v-if="editingProperty && limitedConcepts.length > 0">
                         <PropertyString
                             :index="index"
-                            :propertyValue="expandedThing[expandedProperty][index]"
+                            :propertyValue="expandedThing[expandedProperty]?.[index]"
                             :expandedProperty="expandedProperty"
                             :expandedThing="expandedThing"
                             :expandedValue="expandedValue"
@@ -348,7 +348,7 @@ TO DO MAYBE: Separate out property by editing or not.
                     v-else-if="editingProperty && !checkedOptions && !(limitedConcepts.length > 0) && !(limitedTypes.length > 0)">
                     <PropertyString
                         :index="index"
-                        :propertyValue="expandedThing[expandedProperty][index]"
+                        :propertyValue="expandedThing[expandedProperty]?.[index]"
                         :expandedProperty="expandedProperty"
                         :expandedThing="expandedThing"
                         :expandedValue="expandedValue"
