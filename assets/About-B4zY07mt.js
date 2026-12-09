@@ -1,0 +1,1 @@
+import{L as e,O as t,P as n,T as r,s as i}from"./index-BFi6cYB2.js";n();var a={},o={id:`about`};function s(n,i){return e(),t(`div`,o,[...i[0]||=[r(`h1`,null,`This is an about page.`,-1)]])}var c=i(a,[[`render`,s]]);export{c as default};
