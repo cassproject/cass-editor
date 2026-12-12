@@ -1,5 +1,51 @@
 # Change Log
 
+Since CaSS 1.7, the editor ships inside CaSS releases; each section below names the CaSS release that carries the changes. CaSS's own CHANGELOG.md has the server changes.
+
+## CaSS 1.7.17 (2026-11-18)
+
+**Fixed bugs:**
+
+- Pages wait for the server handshake ("Connecting...") before showing, so pages show the right edit controls after a deep link or reload [\#1443](https://github.com/cassproject/cass-editor/pull/1443)
+
+**Other changes:**
+
+- Vite 8 (with vite-plugin-node-polyfills updated for it)
+- GitHub Pages builds are published only when the end-to-end suite passes; publish jobs get `contents: write` only where they need it
+- Weekly and manual dependency-update workflows
+- Updated libraries
+
+## CaSS 1.7.14 to 1.7.16
+
+No editor changes; these releases carry the editor from CaSS 1.7.13.
+
+## CaSS 1.7.13 (2026-10-19)
+
+**Implemented enhancements:**
+
+- Recognized For Industry (`ceterms:recognizedForIndustry`) on frameworks and competencies [\#1426](https://github.com/cassproject/cass-editor/issues/1426)
+- Playwright end-to-end suite covering TEST-CASES.md (`e2e/`); known bugs it found are listed in `e2e/FINDINGS.md`
+
+**Fixed bugs:**
+
+- A CSV ending with a line break (as spreadsheet programs save them) failed to import; empty rows are now ignored [\#1428](https://github.com/cassproject/cass-editor/issues/1428)
+- Dependencies with known vulnerabilities updated [\#1430](https://github.com/cassproject/cass-editor/issues/1430)
+- Deleting any object made every other open editor throw
+- Menu items such as directory New → Framework/Resource, directory breadcrumbs, comment "edit", the timeline competency link and the Import breadcrumb also navigated to the Welcome page
+- Scrolling to an item threw in current browsers (File Import "Import", saving an invalid configuration, configuration section links, "done" on a new concept or level)
+- RDF Quads, RDF+XML and Turtle exports contained "undefined"
+- Cancelling an import left the previous CSV's columns in the mapping
+- Removing a badge was not saved
+- Launching a plugin from the side navigation threw, and the plugin page's heading never showed
+- "Configuration matches default" was ignored in directories
+- Timeline entries never showed the subject area
+- Opening Filter & sort before the schema loaded threw
+- Deleting a directory threw
+- Confirming a competency delete before its usage counts loaded threw
+- The configuration list showed only the first page (about 50)
+- A concept-scheme highlight deep link did nothing
+- SonarCloud security and reliability findings resolved, including in the CSV import
+
 ## [Unreleased](https://github.com/cassproject/cass-editor/tree/HEAD)
 
 [Full Changelog](https://github.com/cassproject/cass-editor/compare/1.2.9...HEAD)
