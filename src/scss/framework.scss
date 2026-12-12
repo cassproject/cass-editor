@@ -769,6 +769,30 @@ ul.processing-list {
         display: flex;
         justify-content: space-between;
         width: 100%;
+        .tag {
+            flex-shrink: 0;
+        }
+        .thing-as-property__status {
+            margin-left: .25rem;
+        }
+        .thing-as-property__label {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            width: 100%;
+        }
+        .thing-as-property__uri {
+            padding-left: .25rem;
+            font-size: $size-7;
+            color: $grey-color;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+        // Without a name, the URI is the only way to tell references apart, so show all of it.
+        .thing-as-property__text.thing-as-property__text--uri {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
         .thing-as-property__text {
             text-align: left;
             padding-left: .25rem;
