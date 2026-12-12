@@ -318,4 +318,51 @@ test.describe('Assertions', () => {
         });
         expect(seenByRecipient).toEqual({ subject: me, agent: me, negative: false });
     });
+
+    test('ASSN-02 evidence still shows after leaving the framework and coming back @P1', async ({ app, page, account, console }) => {
+        test.slow();
+        await app.login(account);
+        const fw = await openManagedFramework(app, page, ['Explained claim']);
+        const id = fw.competencies['Explained claim'];
+        const editor = assertionEditor(page, id);
+        await canButton(editor).click();
+        await expect(canButton(editor)).toHaveClass(/\bactive\b/);
+        const reason = unique('because I did it');
+        await evidenceInput(editor).fill(reason);
+        await evidenceInput(editor).press('Enter');
+        await expect(editor.locator('[data-id="evidenceElement"]')).toHaveCount(1);
+        await expect.poll(async () => (await assertionsAbout(page, id))[0].evidence).toEqual([reason]);
+
+        await app.go('/frameworks');
+        await openSeededFramework(app, page, fw.id, 'Explained claim');
+        await startManagingAssertions(page);
+        const again = assertionEditor(page, id);
+        await expect(canButton(again)).toHaveClass(/\bactive\b/);
+        await expect(again.locator('[data-id="evidenceElement"]')).toHaveCount(1);
+        await expect(again.locator('[data-id="evidenceElement"]').first()).toContainText(reason);
+        expect(problems(console)).toEqual([]);
+    });
+
+    test('ASSN-04 add a badge to a claim about someone else @P2', async ({ app, page, browser, account, otherAccount, console }) => {
+        test.slow();
+        await publicKeyOf(browser, otherAccount);
+        await app.login(account);
+        const fw = await openManagedFramework(app, page, ['Their badge']);
+        const subjectButton = page.locator('.assertion-subject-select-button');
+        await subjectButton.click();
+        const modal = page.locator('.modal.is-active').filter({ hasText: 'Select Subject' });
+        await modal.getByPlaceholder('search for person...').fill(otherAccount.name);
+        await modal.locator('tbody tr', { hasText: otherAccount.name }).click();
+        await expect(subjectButton).toHaveText(otherAccount.name);
+
+        const editor = assertionEditor(page, fw.competencies['Their badge']);
+        await canButton(editor).click();
+        await expect(canButton(editor)).toHaveClass(/\bactive\b/);
+        const badgeButton = editor.locator('[data-id="badgeButton"]');
+        await expect(badgeButton).toHaveText(/\+\s*add badge/i);
+        await badgeButton.click();
+        await expect(badgeButton).toHaveText(/-\s*remove badge/i, { timeout: 30_000 });
+        await expect(editor.locator('[data-id="viewBadgeButton"]')).toBeVisible();
+        expect(problems(console)).toEqual([]);
+    });
 });
