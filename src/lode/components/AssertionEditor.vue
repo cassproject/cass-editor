@@ -119,6 +119,13 @@ export default {
             evidence: null,
             evidenceExplanation: null,
             assertionsByOthers: [],
+            // The logged-in user's own claims about the current subject and this competency:
+            // [{assertion, negative, evidence: [string]}]. Kept with their plain values so that
+            // changing or removing a claim does not depend on decrypting it again; a claim made
+            // in this page cannot always be decrypted here (e.g. with single sign-on, where the
+            // server decrypts the values it returns).
+            myClaims: [],
+            evidenceShown: 0,
             iconAssertion: true
         };
     },
@@ -189,6 +196,30 @@ export default {
             a.assertionDateDecrypted = Date.now();
             useEditorStore().addAssertion(a);
         },
+        addMyClaim: function(assertion, negative, evidence) {
+            let claim = {assertion: assertion, negative: negative, evidence: evidence || []};
+            this.myClaims.push(claim);
+            return claim;
+        },
+        showEvidence: function(evidence) {
+            this.evidence = evidence;
+            let shown = ++this.evidenceShown;
+            if (evidence == null || evidence.length === 0) {
+                this.evidenceExplanation = null;
+                return;
+            }
+            useEditorStore().computeBecause(evidence).then((because) => {
+                // Ignore explanations of evidence that has since changed.
+                if (this.evidenceShown === shown) {
+                    this.evidenceExplanation = because;
+                }
+            });
+        },
+        saveAssertion: function(assertion) {
+            return new Promise((resolve, reject) => {
+                EcRepository.save(assertion, resolve, reject);
+            });
+        },
         initAssertions: function() {
             this.canAssertion = false;
             this.cannotAssertion = false;
@@ -199,6 +230,7 @@ export default {
             this.evidence = null;
             this.evidenceExplanation = null;
             this.assertionsByOthers = [];
+            this.myClaims = [];
             this.iconAssertion = true;
 
             if (this.competentStateEah != null) {
@@ -211,9 +243,11 @@ export default {
                         if (this.subject === subject.toPem()) {
                             assertion.getAgentAsync((agent) => {
                                 if (this.me === agent.toPem()) {
+                                    let claimEvidence = [];
                                     var negativeCallback = () => {
                                         if (assertion.negative != null) {
                                             assertion.getNegativeAsync((negative) => {
+                                                this.addMyClaim(assertion, !!negative, claimEvidence);
                                                 if (negative) {
                                                     this.canAssertion = false;
                                                     this.cannotAssertion = true;
@@ -227,6 +261,7 @@ export default {
                                                 callback();
                                             }, callback);
                                         } else {
+                                            this.addMyClaim(assertion, false, claimEvidence);
                                             this.canAssertion = true;
                                             this.cannotAssertion = false;
                                             this.badge = assertion.hasReader(useEditorStore().badgePk);
@@ -236,15 +271,12 @@ export default {
                                     };
                                     if (assertion.evidence != null) {
                                         assertion.getEvidencesAsync((evidences) => {
-                                            this.evidence = evidences;
-                                            useEditorStore().computeBecause(this.evidence).then((because) => {
-                                                this.evidenceExplanation = because;
-                                            });
+                                            claimEvidence = evidences;
+                                            this.showEvidence(evidences);
                                             negativeCallback();
                                         }, callback);
                                     } else {
-                                        this.evidence = null;
-                                        this.evidenceExplanation = null;
+                                        this.showEvidence(null);
                                         negativeCallback();
                                     }
                                 } else {
@@ -264,6 +296,9 @@ export default {
             });
         },
         handleEvidenceAssertion: async function() {
+            if (this.loading) {
+                return;
+            }
             this.loading = true;
             try {
                 await this.evidenceAssertion();
@@ -276,6 +311,9 @@ export default {
             }
         },
         handleUnevidenceAssertion: async function(url) {
+            if (this.loading) {
+                return;
+            }
             this.loading = true;
             try {
                 await this.unevidenceAssertion(url);
@@ -351,214 +389,58 @@ export default {
             }
         },
         generateBadge: async function() {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync(async(agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            if (assertion.negative == null) {
-                                                await assertion.addReader(useEditorStore().badgePk);
-                                                EcRepository.save(assertion, () => {
-                                                    this.badgeLink = EcRemote.urlAppend(this.repo.selectedServer, "badge/assertion/") + assertion.getGuid();
-                                                    this.badge = true;
-                                                    callback();
-                                                }, callback);
-                                            } else {
-                                                assertion.getNegativeAsync(async(negative) => {
-                                                    if (!negative) {
-                                                        await assertion.addReader(useEditorStore().badgePk);
-                                                        EcRepository.save(assertion, () => {
-                                                            this.badgeLink = EcRemote.urlAppend(this.repo.selectedServer, "badge/assertion/") + assertion.getGuid();
-                                                            this.badge = true;
-                                                            callback();
-                                                        }, callback);
-                                                    } else {
-                                                        callback();
-                                                    }
-                                                }, callback);
-                                            }
-                                        } else {
-                                            callback();
-                                        }
-                                    }, callback);
-                                } else {
-                                    callback();
-                                }
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+            for (let claim of this.myClaims.filter((c) => !c.negative)) {
+                await claim.assertion.addReader(useEditorStore().badgePk);
+                await this.saveAssertion(claim.assertion);
+                this.badgeLink = EcRemote.urlAppend(this.repo.selectedServer, "badge/assertion/") + claim.assertion.getGuid();
+                this.badge = true;
+            }
         },
         viewBadge: function() {
             window.open(this.badgeLink, '_blank');
         },
         revokeBadge: async function() {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync((agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            if (assertion.negative == null) {
-                                                assertion.removeReader(useEditorStore().badgePk).then(() => {
-                                                    EcRepository.save(assertion, () => {
-                                                        this.badgeLink = null;
-                                                        this.badge = false;
-                                                        callback();
-                                                    }, callback);
-                                                }, callback);
-                                            } else {
-                                                assertion.getNegativeAsync((negative) => {
-                                                    if (!negative) {
-                                                        assertion.removeReader(useEditorStore().badgePk).then(() => {
-                                                            EcRepository.save(assertion, () => {
-                                                                this.badgeLink = null;
-                                                                this.badge = false;
-                                                                callback();
-                                                            }, callback);
-                                                        }, callback);
-                                                    } else {
-                                                        callback();
-                                                    }
-                                                }, callback);
-                                            }
-                                        } else {
-                                            callback();
-                                        }
-                                    }, callback);
-                                } else {
-                                    callback();
-                                }
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+            if (!this.badge) {
+                return;
+            }
+            for (let claim of this.myClaims.filter((c) => !c.negative)) {
+                await claim.assertion.removeReader(useEditorStore().badgePk);
+                await this.saveAssertion(claim.assertion);
+            }
+            this.badgeLink = null;
+            this.badge = false;
         },
-        revokeCanAssertion: function() {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync((agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            if (assertion.negative === null) {
-                                                EcRepository._delete(assertion, () => {
-                                                    useEditorStore().removeAssertion(assertion);
-                                                    this.canAssertion = false;
-                                                    callback();
-                                                }, callback);
-                                            } else {
-                                                assertion.getNegativeAsync((negative) => {
-                                                    if (!negative) {
-                                                        EcRepository._delete(assertion, () => {
-                                                            useEditorStore().removeAssertion(assertion);
-                                                            this.canAssertion = false;
-                                                            callback();
-                                                        }, callback);
-                                                    } else {
-                                                        callback();
-                                                    }
-                                                }, callback);
-                                            }
-                                        } else {
-                                            callback();
-                                        }
-                                    }, callback);
-                                } else {
-                                    callback();
-                                }
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+        // Deletes the user's own claims of one kind ("can" or "can't") about the subject.
+        deleteMyClaims: async function(negative) {
+            for (let claim of this.myClaims.filter((c) => c.negative === negative)) {
+                await new Promise((resolve, reject) => {
+                    EcRepository._delete(claim.assertion, resolve, reject);
+                });
+                useEditorStore().removeAssertion(claim.assertion);
+                this.myClaims.splice(this.myClaims.indexOf(claim), 1);
+            }
+            if (this.myClaims.length === 0) {
+                this.showEvidence(null);
+            }
         },
-        revokeCannotAssertion: function() {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync((agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            if (assertion.negative != null) {
-                                                assertion.getNegativeAsync((negative) => {
-                                                    if (negative) {
-                                                        EcRepository._delete(assertion, () => {
-                                                            useEditorStore().removeAssertion(assertion);
-                                                            this.cannotAssertion = false;
-                                                            callback();
-                                                        }, callback);
-                                                    } else {
-                                                        callback();
-                                                    }
-                                                }, callback);
-                                            } else {
-                                                // Positive assertions still need the callback,
-                                                // or the async helper never completes.
-                                                callback();
-                                            }
-                                        } else callback();
-                                    }, callback);
-                                } else callback();
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+        revokeCanAssertion: async function() {
+            await this.deleteMyClaims(false);
+            this.canAssertion = false;
+        },
+        revokeCannotAssertion: async function() {
+            await this.deleteMyClaims(true);
+            this.cannotAssertion = false;
+        },
+        competencyId: function() {
+            let competency = EcRemoteLinkedData.trimVersionFromUrl(this.uri);
+            if (competency == null || competency === '') {
+                throw new Error("A claim needs a competency.");
+            }
+            return competency;
         },
         generateCanAssertion: function() {
             return new Promise((resolve, reject) => {
+                let competency = this.competencyId();
                 var a = new EcAssertion();
                 a.generateId(this.repo.selectedServer);
                 a.addOwner(EcIdentityManager.default.ids[0].ppk.toPk());
@@ -568,9 +450,16 @@ export default {
                         a.addOwner(adminPk);
                     }
                 }
+                let saved = (evidences) => {
+                    this.registerAssertion(a);
+                    this.addMyClaim(a, false, evidences);
+                    this.showEvidence(evidences);
+                    this.canAssertion = true;
+                    resolve();
+                };
                 a.setSubjectAsync(EcPk.fromPem(this.subject), () => {
                     a.setAgentAsync(EcPk.fromPem(this.me), () => {
-                        a.setCompetency(EcRemoteLinkedData.trimVersionFromUrl(this.uri));
+                        a.setCompetency(competency);
                         a.setAssertionDateAsync(Date.now(), () => {
                             a.setExpirationDateAsync(Date.now() + 1000 * 60 * 60 * 24 * 365, () => {
                                 a.setNegativeAsync(false, () => {
@@ -601,18 +490,10 @@ export default {
                                                     }, (resources) => {
                                                         if (evidences.length > 0) {
                                                             a.setEvidenceAsync(evidences, () => {
-                                                                EcRepository.save(a, () => {
-                                                                    this.registerAssertion(a);
-                                                                    this.canAssertion = true;
-                                                                    resolve();
-                                                                }, reject);
+                                                                EcRepository.save(a, () => saved(evidences), reject);
                                                             }, reject);
                                                         } else {
-                                                            EcRepository.save(a, () => {
-                                                                this.registerAssertion(a);
-                                                                this.canAssertion = true;
-                                                                resolve();
-                                                            }, reject);
+                                                            EcRepository.save(a, () => saved([]), reject);
                                                         }
                                                     }
                                                 );
@@ -620,11 +501,7 @@ export default {
                                             reject
                                         );
                                     } else {
-                                        EcRepository.save(a, () => {
-                                            this.registerAssertion(a);
-                                            this.canAssertion = true;
-                                            resolve();
-                                        }, reject);
+                                        EcRepository.save(a, () => saved([]), reject);
                                     }
                                 }, reject); // This is an assertion that an individual *can* do something, not that they *cannot*.
                             }, reject); // UTC Milliseconds, 365 days in the future.
@@ -635,6 +512,7 @@ export default {
         },
         generateCannotAssertion: function() {
             return new Promise((resolve, reject) => {
+                let competency = this.competencyId();
                 var a = new EcAssertion();
                 a.generateId(this.repo.selectedServer);
                 a.addOwner(EcIdentityManager.default.ids[0].ppk.toPk());
@@ -646,13 +524,15 @@ export default {
                 }
                 a.setSubjectAsync(EcPk.fromPem(this.subject), () => {
                     a.setAgentAsync(EcPk.fromPem(this.me), () => {
-                        a.setCompetency(EcRemoteLinkedData.trimVersionFromUrl(this.uri));
+                        a.setCompetency(competency);
                         a.setAssertionDateAsync(Date.now(), () => {
                             a.setExpirationDateAsync(Date.now() + 1000 * 60 * 60 * 24 * 365, () => {
                                 a.setNegativeAsync(true, () => {
                                     a.setConfidence(1.0);
                                     EcRepository.save(a, () => {
                                         this.registerAssertion(a);
+                                        this.addMyClaim(a, true, []);
+                                        this.showEvidence(null);
                                         this.cannotAssertion = true;
                                         resolve();
                                     }, reject);
@@ -663,90 +543,32 @@ export default {
                 }, reject);
             });
         },
+        // Replaces the evidence of the user's own claims. Evidence is always stored as an array
+        // of encrypted values, one per item.
+        setMyEvidence: async function(change) {
+            let shown = null;
+            for (let claim of this.myClaims) {
+                let evidence = claim.evidence.slice();
+                change(evidence);
+                await claim.assertion.setEvidence(evidence);
+                await this.saveAssertion(claim.assertion);
+                claim.evidence = evidence;
+                shown = evidence;
+            }
+            if (shown != null) {
+                this.showEvidence(shown);
+            }
+        },
         evidenceAssertion: async function() {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync((agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            assertion.getEvidencesAsync(async(evidences) => {
-                                                EcArray.setAdd(evidences, this.assertionText);
-                                                this.assertionText = "";
-                                                await assertion.setEvidence(evidences);
-                                                EcRepository.save(assertion, () => {
-                                                    useEditorStore().computeBecause(evidences).then((because) => {
-                                                        this.evidenceExplanation = because;
-                                                    });
-                                                    callback();
-                                                }, callback);
-                                            }, callback);
-                                        } else {
-                                            callback();
-                                        }
-                                    }, callback);
-                                } else {
-                                    callback();
-                                }
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+            let text = this.assertionText.trim();
+            if (text === '' || this.myClaims.length === 0) {
+                return;
+            }
+            await this.setMyEvidence((evidence) => EcArray.setAdd(evidence, text));
+            this.assertionText = '';
         },
         unevidenceAssertion: async function(url) {
-            return new Promise((resolve, reject) => {
-                EcCompetency.get(this.uri, (c) => {
-                    if (this.assertions.length === 0) {
-                        // Nothing to operate on; settle the promise so
-                        // callers' awaits don't hang and lock the UI.
-                        return resolve();
-                    }
-                    var eah = new EcAsyncHelper();
-                    eah.each(this.assertions, (assertion, callback) => {
-                        if (c.isId(assertion.competency)) {
-                            assertion.getSubjectAsync((subject) => {
-                                if (this.subject === subject.toPem()) {
-                                    assertion.getAgentAsync((agent) => {
-                                        if (this.me === agent.toPem()) {
-                                            assertion.getEvidencesAsync(async(evidences) => {
-                                                EcArray.setRemove(evidences, url);
-                                                await assertion.setEvidence(evidences);
-                                                EcRepository.save(assertion, () => {
-                                                    useEditorStore().computeBecause(evidences).then((because) => {
-                                                        this.evidenceExplanation = because;
-                                                    });
-                                                    callback();
-                                                }, callback);
-                                            }, callback);
-                                        } else {
-                                            callback();
-                                        }
-                                    }, callback);
-                                } else {
-                                    callback();
-                                }
-                            }, callback);
-                        } else {
-                            callback();
-                        }
-                    }, () => {
-                        resolve();
-                    });
-                }, reject);
-            });
+            await this.setMyEvidence((evidence) => EcArray.setRemove(evidence, url));
         }
     },
     watch: {
