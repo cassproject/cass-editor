@@ -742,6 +742,27 @@ export default {
             editorStore.setNodeInFocus(targetId);
             editorStore.setPaste(true);
         },
+        // Returns "x", "c" or "v" for a hierarchy clipboard shortcut, otherwise null.
+        // Keys typed into a text field are left alone.
+        clipboardShortcut(e) {
+            if (!e.key || e.altKey || e.metaKey || e.shiftKey === e.ctrlKey) {
+                return null;
+            }
+            const key = e.key.toLowerCase();
+            if (key !== "x" && key !== "c" && key !== "v") {
+                return null;
+            }
+            if (!['framework', 'concept'].includes(this.view) || !this.hierarchyEnabled) {
+                return null;
+            }
+            const target = e.target;
+            if (!target) {
+                return key;
+            }
+            const typing = target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT" ||
+                target.tagName === "INPUT" && !["checkbox", "radio", "button", "submit", "reset"].includes(target.type);
+            return typing ? null : key;
+        },
         keydown(e) {
             if (!this.editingCompetency) {
                 if (this.canEdit) {
@@ -751,23 +772,16 @@ export default {
                     if (e.key.indexOf("Arrow") !== -1 && e.shiftKey) {
                         this.arrowKey = e.key;
                     }
-                    const editorStore = useEditorStore();
-                    if (e.key === "x" && e.ctrlKey) {
-                        if (this.selectedArray && this.selectedArray.length === 1) {
-                            editorStore.setCutId(this.selectedArray[0]);
-                        }
-                        editorStore.setCopyId(null);
-                        editorStore.setPaste(false);
-                    }
-                    if (e.key === "c" && e.ctrlKey) {
-                        if (this.selectedArray && this.selectedArray.length === 1) {
-                            editorStore.setCopyId(this.selectedArray[0]);
-                        }
-                        editorStore.setCutId(null);
-                        editorStore.setPaste(false);
-                    }
-                    if (e.key === "v" && e.ctrlKey) {
-                        editorStore.setPaste(true);
+                    // Shift + X / C / V (as documented) or Ctrl + X / C / V cut, copy and
+                    // paste the selected competency, doing what the toolbar buttons do.
+                    // e.key is upper case while Shift is held, so compare case-insensitively.
+                    const clipboardKey = this.clipboardShortcut(e);
+                    if (clipboardKey === "x" && this.canCopyOrCut) {
+                        this.cutClick();
+                    } else if (clipboardKey === "c" && this.canCopyOrCut) {
+                        this.copyClick();
+                    } else if (clipboardKey === "v" && this.canPaste) {
+                        this.pasteClick();
                     }
                 }
                 if (e.key.indexOf("Arrow") !== -1 && !e.shiftKey && !e.ctrlKey) {

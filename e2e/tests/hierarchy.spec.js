@@ -256,6 +256,33 @@ test.describe('DND-05 copy / cut / paste @P1', () => {
         expect(problems(log)).toEqual([]);
     });
 
+    test('DND-05 Shift+X cuts and Shift+V pastes the selected competency @P1', async ({ app, page, account, console: log }) => {
+        // The user manual lists Shift + X (cut), Shift + C (copy) and Shift + V (drop/paste).
+        const { fw, c, names } = await setup(app, page, account, ['Alpha', 'Bravo', { name: 'Delta', children: ['Echo'] }]);
+        await setSelected(page, c.Delta);
+        await expectButtons(page, [COPY, CUT]);
+        await page.keyboard.press('Shift+X');
+        await expect(nodeRow(page, c.Delta)).toHaveClass(/is-cut/);
+        await expectButtons(page, [COPY, CUT, CLEAR]);
+
+        await setSelected(page, c.Bravo);
+        await expectButtons(page, [PASTE, CLEAR]);
+        await page.keyboard.press('Shift+V');
+
+        await expectHierarchy(page, fw.id, names, tree('Alpha', { Bravo: [{ Delta: ['Echo'] }] }));
+        await expect(toolbarButton(page, CLEAR)).toBeDisabled();
+        expect(problems(log)).toEqual([]);
+    });
+
+    test('DND-05 Shift+C copies the selected competency @P1', async ({ app, page, account, console: log }) => {
+        const { c } = await setup(app, page, account, ['Alpha', 'Bravo']);
+        await setSelected(page, c.Alpha);
+        await page.keyboard.press('Shift+C');
+        await expect(nodeRow(page, c.Alpha)).toHaveClass(/is-copied/);
+        await expect(toolbarButton(page, CLEAR)).toBeEnabled();
+        expect(problems(log)).toEqual([]);
+    });
+
     test('DND-05 clear clipboard @P1', async ({ app, page, account, console: log }) => {
         const { fw, c, names } = await setup(app, page, account, ['Alpha', 'Bravo']);
         await setSelected(page, c.Alpha);
