@@ -3,6 +3,62 @@ import {useEditorStore} from '@/stores/editor';
 
 const limit = pLimit(50);
 
+// Competencies per resource-alignment search (their ids are OR'd into one query).
+const ALIGNMENT_SEARCH_BATCH_SIZE = 100;
+// Resources asked for per competency (what the former one-search-per-competency asked for).
+const ALIGNMENT_RESULTS_PER_COMPETENCY = 25;
+// Elasticsearch's default index.max_result_window: results past it cannot be paged to.
+const SEARCH_RESULT_WINDOW = 10000;
+
+function asArray(value) {
+    if (value == null) {
+        return [];
+    }
+    return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Files each resource under alignments["<alignmentType> (resource)"][competencyId] for every one of
+ * its educationalAlignments that targets a competency in competencyIds. A resource may carry several
+ * alignments (to several competencies, maybe in other batches), so its targets are matched one by
+ * one rather than assuming it belongs to whichever competency the search was for.
+ */
+function fileResourceAlignments(alignments, competencyIds, resources) {
+    const byTarget = new Map();
+    for (const id of competencyIds) {
+        byTarget.set(id, id);
+        byTarget.set(EcRemoteLinkedData.trimVersionFromUrl(id), id);
+    }
+    for (const resource of resources) {
+        if (!resource) {
+            continue;
+        }
+        for (const alignment of asArray(resource.educationalAlignment)) {
+            for (const target of asArray(alignment?.targetUrl)) {
+                if (typeof target !== "string") {
+                    continue;
+                }
+                const compId = byTarget.get(target) || byTarget.get(EcRemoteLinkedData.trimVersionFromUrl(target));
+                if (!compId) {
+                    continue;
+                }
+                const resourceType = alignment.alignmentType + " (resource)";
+                if (!alignments[resourceType]) {
+                    alignments[resourceType] = {};
+                }
+                if (!alignments[resourceType][compId]) {
+                    alignments[resourceType][compId] = [];
+                }
+                const id = resource.shortId();
+                if (alignments[resourceType][compId].some((value) => value["@id"] === id)) {
+                    continue;
+                }
+                alignments[resourceType][compId].push({"@id": id, "name": resource.name, "@value": resource.url});
+            }
+        }
+    }
+}
+
 export default {
     data() {
         return {
@@ -161,31 +217,41 @@ export default {
                 return;
             }
             var alignments = {};
+            const competencyIds = asArray(this.framework.competency);
 
+            // One search per batch of competencies, not one per competency: a framework of
+            // n competencies sends ceil(n / ALIGNMENT_SEARCH_BATCH_SIZE) searches on every load.
             let promises = [];
-            for (let compId of this.framework.competency) {
-                promises.push(limit(() => {
-                    return new Promise((resolve) => {
-                        var search = "@type:CreativeWork AND educationalAlignment.targetUrl:\"" + compId + "\"";
-                        me.repo.searchWithParams(search, {size: 25}).then((resources) => {
-                            for (var i = 0; i < resources.length; i++) {
-                                let resourceType = resources[i].educationalAlignment.alignmentType + " (resource)";
-                                if (!alignments[resourceType]) {
-                                    alignments[resourceType] = {};
-                                }
-                                if (!alignments[resourceType][compId]) {
-                                    alignments[resourceType][compId] = [];
-                                }
-                                alignments[resourceType][compId].push({"@id": resources[i].shortId(), "name": resources[i].name, "@value": resources[i].url});
-                            }
-                            resolve();
-                        });
-                    });
+            for (let i = 0; i < competencyIds.length; i += ALIGNMENT_SEARCH_BATCH_SIZE) {
+                const batch = competencyIds.slice(i, i + ALIGNMENT_SEARCH_BATCH_SIZE);
+                promises.push(limit(async() => {
+                    try {
+                        const resources = await me.searchAlignedResources(batch);
+                        fileResourceAlignments(alignments, batch, resources);
+                    } catch (e) {
+                        appLog("Could not load resource alignments", e);
+                    }
                 }));
             }
 
             await Promise.all(promises);
             me.alignments = alignments;
+        },
+        /** CreativeWorks aligned to any of competencyIds, following pages up to the search window. */
+        searchAlignedResources: async function(competencyIds) {
+            const search = "@type:CreativeWork AND educationalAlignment.targetUrl:(" +
+                competencyIds.map((id) => "\"" + id + "\"").join(" OR ") + ")";
+            // As many results as the per-competency searches allowed (25 each), a page at a time.
+            const pageSize = ALIGNMENT_RESULTS_PER_COMPETENCY * competencyIds.length;
+            const resources = [];
+            for (let start = 0; start < SEARCH_RESULT_WINDOW; start += pageSize) {
+                const page = await this.repo.searchWithParams(search, {size: pageSize, start: start});
+                resources.push(...page);
+                if (page.length < pageSize) {
+                    break;
+                }
+            }
+            return resources;
         }
     }
 };
