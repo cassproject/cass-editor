@@ -289,6 +289,15 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
    filter buttons.
 - **Expected:** Node visibility filters accordingly on both sides.
 
+### XW-05 — Private framework with nested competencies (P1)
+1. Make a framework with a nested competency private, then reload the editor
+   (nothing decrypted cached yet).
+2. `#/crosswalk` → select it as source, pick a target, align the nested
+   competency and save.
+- **Expected:** The crosswalk loads both hierarchies with no console error; the
+  alignment saves and the source framework stays private.
+  *(Regression #1401: failed with "Incompatible type: …EncryptedValue".)*
+
 ---
 
 ## 8. Taxonomies (concept schemes) & progression models

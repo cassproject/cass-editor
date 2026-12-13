@@ -1,11 +1,12 @@
-// TEST-CASES.md §7 Crosswalk (XW-01 … XW-04).
+// TEST-CASES.md §7 Crosswalk (XW-01 … XW-05).
 import { test, expect, unique } from '../support/fixtures.js';
 import {
     crosswalkState, stepList, pickFramework, goCrosswalk, sourceColumn, targetColumn, nodeRow, startCrosswalk, waitForAlign,
     relationOptions, chooseSourceRelation, plusButton, checkButton, crosswalkButton, seedAlignment,
-    storedAlignments, sortAlignments, stored,
+    storedAlignments, sortAlignments, stored, makeFrameworkPrivate,
 } from '../support/crosswalk.js';
 import { consoleProblems } from '../support/taxonomies.js';
+import { fetchStored } from '../support/sharing.js';
 
 /** Logs in and seeds a source and a target framework (unique names) owned by the user. */
 async function seedPair(app, account, { source = ['S1', 'S2'], target = ['T1', 'T2', 'T3'] } = {}) {
@@ -354,6 +355,73 @@ test.describe('Crosswalk', () => {
         await filter(targetColumn(page), 'show unaligned only').click();
         await expectShown(sourceColumn(page), src, ['S1', 'S2']);
         await expectShown(targetColumn(page), tgt, ['T3']);
+        expect(consoleProblems(log)).toEqual([]);
+    });
+
+    test('XW-05 private framework with a nested competency @P1', async ({ app, page, account, console: log }) => {
+        // #1401: a private framework's relations (here the "narrows" of its nested competency) are
+        // stored as EncryptedValues. The crosswalk upcast them to alignments without decrypting,
+        // which threw "Incompatible type: …EncryptedValue" and left it on step A. It only showed
+        // when nothing had cached decrypted copies yet (e.g. after a restart), so this opens the
+        // crosswalk on a freshly loaded page.
+        test.slow(); // Encrypting the seed, two page loads and a save.
+        await app.login(account);
+        const tag = unique('XW private');
+        const src = await app.seedFramework({ name: `${tag} source`, competencies: [{ name: `P1 ${tag}`, children: [`P1a ${tag}`] }, `P2 ${tag}`] });
+        const tgt = await app.seedFramework({ name: `${tag} target`, competencies: [`T1 ${tag}`, `T2 ${tag}`] });
+        const ids = (fw) => Object.fromEntries(Object.entries(fw.competencies).map(([n, id]) => [n.split(' ')[0], id]));
+        src.c = ids(src);
+        tgt.c = ids(tgt);
+        const [narrows] = await makeFrameworkPrivate(page, src.id);
+        expect((await fetchStored(page, src.id))['@type']).toBe('EncryptedValue');
+        expect((await fetchStored(page, narrows))['@type']).toBe('EncryptedValue');
+        await app.waitIndexed(`@id:"${src.id}"`);
+        await app.waitIndexed(`@id:"${tgt.id}"`);
+
+        // A fresh page: nothing decrypted is cached.
+        const coldStart = async () => {
+            await app.open('/frameworks');
+            await expect.poll(() => page.evaluate(() => EcIdentityManager.default.ids.length)).toBeGreaterThan(0);
+            expect(await page.evaluate((id) => EcRepository.cache[id] ?? null, narrows)).toBeNull();
+        };
+        await coldStart();
+        await startCrosswalk(app, src, tgt);
+        // The nested competency's own relation was decrypted and loaded.
+        const state = await crosswalkState(page);
+        expect(state.sourceRelationships).toEqual([expect.objectContaining({ source: src.c.P1a, target: src.c.P1, relationType: 'narrows' })]);
+
+        // Align the nested competency and save.
+        const p1a = nodeRow(sourceColumn(page), src.c.P1a);
+        const relation = await pickRelation(page, p1a);
+        await chooseSourceRelation(page, p1a, relation.value);
+        await plusButton(nodeRow(targetColumn(page), tgt.c.T1)).click();
+        await crosswalkButton(page, 'apply alignments').click();
+        await expect(p1a.locator('.crosswalk__align_link')).toHaveText(new RegExp(`${relation.label}\\s*1`));
+        await crosswalkButton(page, 'save & review').click();
+        const summary = page.locator('.crosswalk__summary');
+        await expect(summary).toContainText('1 alignment ready to add');
+        await summary.getByText('save alignments').click();
+        await expect(page).toHaveURL(/#\/frameworks/);
+        const expected = [{ source: src.c.P1a, target: tgt.c.T1, relationType: relation.value }];
+        await expect.poll(async () => sortAlignments(await storedAlignments(page, tgt.id))).toEqual(expected);
+        // The source framework lists the new alignment too, and stays private.
+        const [added] = await storedAlignments(page, tgt.id);
+        const sourceRelations = await page.evaluate(async (id) => {
+            const caching = EcRepository.caching;
+            EcRepository.caching = false;
+            try {
+                return (await EcFramework.get(id)).relation;
+            } finally {
+                EcRepository.caching = caching;
+            }
+        }, src.id);
+        expect(sourceRelations).toEqual(expect.arrayContaining([narrows, added.id]));
+        expect((await fetchStored(page, src.id))['@type']).toBe('EncryptedValue');
+
+        // Shown again after another cold start.
+        await coldStart();
+        await startCrosswalk(app, src, tgt);
+        await expect(nodeRow(sourceColumn(page), src.c.P1a).locator('.crosswalk__align_link')).toHaveText(new RegExp(`${relation.label}\\s*1`));
         expect(consoleProblems(log)).toEqual([]);
     });
 });

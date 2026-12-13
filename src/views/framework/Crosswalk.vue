@@ -856,10 +856,10 @@ export default {
             crosswalkStore.setRelevantExistingAlignmentsMap(relAlignmentMap);
             crosswalkStore.populateAlignedCompetenciesList();
         },
-        handleBuildFrameworkTargetRelationshipsSuccess(ecrlda) {
+        async handleBuildFrameworkTargetRelationshipsSuccess(ecrlda) {
             appLog("Building framework target relationship list...");
             const crosswalkStore = useCrosswalkStore();
-            crosswalkStore.setFrameworkTargetRelationships(this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
+            crosswalkStore.setFrameworkTargetRelationships(await this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
             this.buildRelevantAlignmentsMap();
             crosswalkStore.setStep(2);
         },
@@ -875,10 +875,10 @@ export default {
                 );
             } else this.handleBuildFrameworkTargetRelationshipsSuccess([]);
         },
-        handleBuildFrameworkSourceRelationshipsSuccess(ecrlda) {
+        async handleBuildFrameworkSourceRelationshipsSuccess(ecrlda) {
             appLog("Building framework source relationship list...");
             const crosswalkStore = useCrosswalkStore();
-            crosswalkStore.setFrameworkSourceRelationships(this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
+            crosswalkStore.setFrameworkSourceRelationships(await this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
             this.buildRelevantAlignmentsMap();
             if (this.frameworkTarget) crosswalkStore.setStep(2);
             else crosswalkStore.setStep(1);
