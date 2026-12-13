@@ -34,6 +34,7 @@ passed" — at which point remove the `test.fail()` line.
 | RDF Quads / RDF+XML / Turtle exports contained "undefined" | `stores/editor.js` `getThing` |
 | Cancelling an import left the previous CSV's columns in the mapping | `stores/app.js` `clearImport` |
 | Removing a badge was not saved (and left the assertion undecryptable) | `AssertionEditor.vue` `revokeBadge` |
+| With single sign-on, evidence added to a claim just made was not listed, and a second "I can" / "I can't" click did not remove it; Enter on an empty evidence box saved an empty item | `AssertionEditor.vue` |
 | Launching a plugin from the side nav threw; two route checks never matched | `SideNav.vue`, `App.vue` (`$route.name` with Vue Router 4) |
 | Plugin container heading never rendered | `PluginContainer.vue` |
 | Unused computeds reading store members that do not exist (`showImportInfoModal`, `getSubjectName`, `frameworkSearchTerm`) removed | `ImportError.vue`, `AssertionEditor.vue`, `Crosswalk.vue` |
@@ -80,6 +81,6 @@ pass unencoded base64 values that contain a literal `+`.
 - [cassproject/cass-npm#542](https://github.com/cassproject/cass-npm/issues/542) — `CTDLASNCSVImport` fails on a CSV ending with a newline. The editor removes empty rows before importing (#1428), so IMP-05 passes regardless.
 - [cassproject/cass-npm#543](https://github.com/cassproject/cass-npm/issues/543) — `CSVExport.exportFramework` throws for a framework without relations (known-bug test in EXP-01).
 - [cassproject/cass-npm#541](https://github.com/cassproject/cass-npm/issues/541) — `EcRepository.multiget` refetches every id when caching is off.
-- [cassproject/CASS#644](https://github.com/cassproject/CASS/issues/644) — configurations with custom properties vanish from search (index at its 1000-field limit; known-bug test in CFG-04). Likely the same cause: a `multiput` of such a configuration returns `[]` and stores nothing.
+- [cassproject/CASS#644](https://github.com/cassproject/CASS/issues/644) — configurations with custom properties vanish from search (index at its 1000-field limit). Fixed in CaSS 1.7.18 by [cassproject/CASS#754](https://github.com/cassproject/CASS/pull/754). CFG-04 expects the failure only from servers older than 1.7.18 (`cassAtLeast` in `support/env.js`), so the suite passes against both the latest release and a 1.7.18+ release candidate. Likely the same cause: a `multiput` of such a configuration returns `[]` and stores nothing.
 - [cassproject/CASS#645](https://github.com/cassproject/CASS/issues/645) — multiPut stalls for an object sharing type and guid with an existing one under another host.
-- [cassproject/CASS#646](https://github.com/cassproject/CASS/issues/646) — assertion search fails with "Fielddata is disabled" on a fresh assertion index.
+- [cassproject/CASS#646](https://github.com/cassproject/CASS/issues/646) — list searches failed with "Fielddata is disabled" on a fresh index. Fixed in the editor: the list sorts use `unmapped_type: "keyword"` instead of `"text"`, and the taxonomy and crosswalk tests no longer filter the error out.

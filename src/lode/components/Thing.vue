@@ -21,9 +21,28 @@
                     class="tag is-size-7 is-light"
                     :class="[{ 'is-link' : competencyAsPropertyIsExternal }, {'is-primary': !competencyAsPropertyIsExternal}]">{{ competencyAsPropertyType }}</span>
                 <span
-                    class="thing-as-property__text"
-                    :class="competencyAsPropertyClass">
-                    {{ name ? name : uri }}
+                    v-if="nameSource === 'external'"
+                    class="tag is-size-7 is-warning is-light thing-as-property__status"
+                    title="This item was not found in CaSS, so its name was read from its URL. It may have been deleted from CaSS.">
+                    Not in CaSS
+                </span>
+                <span
+                    v-else-if="nameSource === 'unresolved'"
+                    class="tag is-size-7 is-danger is-light thing-as-property__status"
+                    title="This item could not be loaded from CaSS or from its URL. It may have been deleted, or you may not have access to it.">
+                    Not found
+                </span>
+                <span class="thing-as-property__label">
+                    <span
+                        class="thing-as-property__text"
+                        :class="[competencyAsPropertyClass, {'thing-as-property__text--uri': !name}]">
+                        {{ name ? name : uri }}
+                    </span>
+                    <span
+                        v-if="name"
+                        class="thing-as-property__uri">
+                        {{ uri }}
+                    </span>
                 </span>
                 <div
                     @click="goToCompetencyWithinThisFramework()"
@@ -38,7 +57,7 @@
                 <button
                     @click="clickShowDetails"
                     class="button  is-small is-outlined is-link"
-                    v-if="thingAsPropertyModalObject.objectType === 'Competency' || thingAsPropertyModalObject.objectType === 'Concept' || thingAsPropertyModalObject.objectType === 'Level'">
+                    v-if="nameSource !== 'unresolved' && (thingAsPropertyModalObject.objectType === 'Competency' || thingAsPropertyModalObject.objectType === 'Concept' || thingAsPropertyModalObject.objectType === 'Level')">
                     <span class="has-text-weight-bold">details</span>
                     <span
                         class="icon is-small">
@@ -250,6 +269,8 @@ export default {
             showPossible: false,
             uriAndNameOnly: false,
             name: null,
+            // Where name came from when resolving a uri: 'cass', 'external' (fetched from the uri itself), or 'unresolved'.
+            nameSource: null,
             skipConfigProperties: ["alwaysProperties", "headings", "primaryProperties", "secondaryProperties", "tertiaryProperties", "relationshipsHeading", "relationshipsPriority"]
         };
     },
@@ -1046,8 +1067,10 @@ export default {
                     }
                 }
                 me.name = name;
+                me.nameSource = name ? 'external' : 'unresolved';
             }, function(error) {
                 appLog(error);
+                me.nameSource = 'unresolved';
             });
         },
         resolveNameFromUrl: function(url) {
@@ -1068,6 +1091,7 @@ export default {
                     name = name[langs[0]];
                 }
                 me.name = name;
+                me.nameSource = 'cass';
             }, function(failure) {
                 me.resolveNameFromUrlNotInCass(url);
             });

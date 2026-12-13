@@ -418,6 +418,42 @@ test('IMP-06 paste text builds a framework @P2', async ({ app, page, account }) 
     ].sort());
 });
 
+test('IMP-06 paste text stores names without the indentation @P2', async ({ app, page, account }) => {
+    const name = unique('Text indent import');
+    const prefix = unique('Indent');
+    // Spaces and tabs, two levels deep, and a name with inner double spaces that must be kept.
+    const lines = [
+        `${prefix} Parent`,
+        ` ${prefix} Child`,
+        `  ${prefix} Grandchild`,
+        ` ${prefix} Reads  a map`,
+        `${prefix} Tabbed parent`,
+        `\t${prefix} Tabbed child`,
+        `\t\t${prefix} Tabbed grandchild`,
+    ];
+    await openImport(app, page, account, 'Paste Text');
+    await page.getByPlaceholder('Framework Name').fill(name);
+    await page.getByPlaceholder('Start typing or paste your text here...').fill(lines.join('\n'));
+    await expect(status(page)).toContainText('7 competencies and 5 relations.', LOADED);
+    await page.locator('#import-from-text').getByRole('button', { name: /^\s*import\s*$/ }).click();
+    await expect(page).toHaveURL(/#\/framework\//, { timeout: 60_000 });
+    const id = decodeURIComponent(page.url().split('#/framework/')[1].split('?')[0]);
+    await expect(page.getByText(`${prefix} Tabbed grandchild`).first()).toBeVisible(LOADED);
+
+    const framework = await app.fetchObject(id);
+    const competencies = await Promise.all(framework.competency.map((c) => app.fetchObject(c)));
+    expect(competencies.map((c) => textOf(c.name)).sort()).toEqual(lines.map((line) => line.trim()).sort());
+    const byName = Object.fromEntries(competencies.map((c) => [textOf(c.name), shortId(c['@id'])]));
+    const narrows = (child, parent) => `${byName[`${prefix} ${child}`]} -> ${byName[`${prefix} ${parent}`]} (narrows)`;
+    expect(await relationsOf(app, framework)).toEqual([
+        narrows('Child', 'Parent'),
+        narrows('Grandchild', 'Child'),
+        narrows('Reads  a map', 'Parent'),
+        narrows('Tabbed child', 'Tabbed parent'),
+        narrows('Tabbed grandchild', 'Tabbed child'),
+    ].sort());
+});
+
 test('IMP-06 the text preview offers export, import again and view in editor (known bug: the buttons never appear) @P2', async ({ app, page, account }) => {
     test.fail(true, 'Paste Text reports "<n> competencies and <m> relations." but Hierarchy.vue shows these buttons only for the status "Competency detected"; see e2e/FINDINGS.md');
     const prefix = unique('Text buttons');

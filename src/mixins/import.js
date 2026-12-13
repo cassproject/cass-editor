@@ -1,3 +1,57 @@
+// cass-editor#1423: reference fields whose values must be CTIDs or credential registry URLs for
+// this environment, by CTDL-ASN type. Shared by the CSV and JSON-LD imports.
+const REGISTRY_URL_FIELDS = {
+    framework: {
+        "ceasn:CompetencyFramework": ["ceasn:creator", "ceasn:publisher", "asn:hasProgressionModel", "ceasn:hasTopChild"],
+        "ceasn:Competency": ["asn:hasProgressionLevel", "ceasn:creator", "ceasn:hasChild", "ceasn:isChildOf", "ceasn:isPartOf", "ceasn:isTopChildOf", "ceterms:hasTask"]
+    },
+    collection: {
+        "ceterms:Collection": ["ceasn:creator", "ceasn:publisher", "ceterms:hasMember"],
+        "ceasn:Competency": ["asn:hasProgressionLevel", "ceasn:creator", "ceasn:hasChild", "ceasn:isChildOf", "ceasn:isPartOf", "ceasn:isTopChildOf", "ceterms:hasTask"]
+    },
+    progressionModel: {
+        "asn:ProgressionModel": ["ceasn:creator", "ceasn:publisher", "skos:hasTopConcept", "skos:topConceptOf"],
+        "asn:ProgressionLevel": ["ceasn:inProgressionModel", "skos:topConceptOf", "ceterms:precededBy", "ceterms:precedes"]
+    },
+    conceptScheme: {
+        "skos:ConceptScheme": ["ceasn:creator", "ceasn:publisher", "skos:hasTopConcept"],
+        "skos:Concept": ["ceterms:precededBy", "ceterms:precedes", "skos:inScheme", "skos:topConceptOf"]
+    }
+};
+
+/**
+ * cass-editor#1184: applies the #1423 registry URL rule to a CTDL-ASN JSON-LD @graph.
+ * References to nodes in the same graph are skipped: the import keeps those links consistent,
+ * and third-party files (e.g. CareerOneStop) identify their own nodes with their own domain.
+ *
+ * @param {Object[]} graph - The file's @graph
+ * @param {Object} urlRules - As returned by getRegistryUrlRules; undefined skips validation
+ * @returns {string[]} Error messages, empty when every reference passes
+ */
+export function registryUrlErrorsInGraph(graph, urlRules) {
+    if (!urlRules || !Array.isArray(graph)) return [];
+    const internalIds = new Set(graph.map(node => node && node["@id"]).filter(Boolean));
+    const errors = [];
+    for (const node of graph) {
+        if (!node) continue;
+        const type = Array.isArray(node["@type"]) ? node["@type"][0] : node["@type"];
+        const fields = urlRules.fields[type];
+        if (!fields) continue;
+        const label = type + " " + (node["ceterms:ctid"] || node["@id"]);
+        for (const field of fields) {
+            if (node[field] == null) continue;
+            for (const entry of [].concat(node[field])) {
+                const value = entry && typeof entry === "object" ? entry["@id"] || entry["@value"] : entry;
+                if (value == null || internalIds.has(value)) continue;
+                if (CTDLASNCSVImport.validateRegistryUrls({[field]: [value]}, type, 0, urlRules) != null) {
+                    errors.push(`${label}: ${field} must be a CTID or a credential registry URL for this environment (got: ${value})`);
+                }
+            }
+        }
+    }
+    return errors;
+}
+
 /**
  * Checks if any competency CTIDs collide with the CTID of an existing framework or concept scheme.
  * A CTID should be globally unique across object types, so a competency sharing a CTID with a
@@ -435,17 +489,31 @@ export default {
         // newObjectEndpoint. Returns undefined (validation skipped) when no
         // endpoint is configured.
         getRegistryUrlRules: function(fields) {
-            if (!this.queryParams || !this.queryParams.newObjectEndpoint) {
+            const queryParams = this.importQueryParams();
+            if (!queryParams || !queryParams.newObjectEndpoint) {
                 return undefined;
             }
             try {
                 return {
                     fields: fields,
-                    allowedOrigins: [new URL(this.queryParams.newObjectEndpoint).origin]
+                    allowedOrigins: [new URL(queryParams.newObjectEndpoint).origin]
                 };
             } catch (e) {
                 return undefined;
             }
+        },
+        // Not every component using this mixin maps queryParams (ImportUrl doesn't), so fall back to the store.
+        importQueryParams: function() {
+            return this.queryParams || useEditorStore().queryParams;
+        },
+        // cass-editor#1184: the #1423 rule for CTDL-ASN JSON-LD imports, in CE mode only (as for CSV).
+        getJsonLdRegistryUrlErrors: function(graph) {
+            const queryParams = this.importQueryParams();
+            if (!queryParams || queryParams.ceasnDataFields !== 'true') {
+                return [];
+            }
+            const fields = Object.assign({}, ...Object.values(REGISTRY_URL_FIELDS));
+            return registryUrlErrorsInGraph(graph, this.getRegistryUrlRules(fields));
         },
         // Helper method to handle both single errors and arrays of errors
         handleImportErrors: function(errors) {
@@ -689,7 +757,10 @@ export default {
                     }
                     me.competencyCount = EcObject.keys(data).length;
                     if (!invalid && (ctdlasn === "ctdlasn" || ctdlasn === "ctdlasnConcept" || ctdlasn === "ctdlasnProgression" || ctdlasn === "ctdlasnCollection")) {
-                        // Do nothing
+                        const urlErrors = me.getJsonLdRegistryUrlErrors(data);
+                        if (urlErrors.length > 0) {
+                            me.handleImportErrors(urlErrors);
+                        }
                     } else if (!invalid) {
                         let error = "Context is not CTDL-ASN";
                         appStore.addImportError(error);
@@ -1004,10 +1075,7 @@ export default {
                             }
                         },
                         validateHierarchy: true,
-                        urlRules: this.getRegistryUrlRules({
-                            "ceterms:Collection": ["ceasn:creator", "ceasn:publisher", "ceterms:hasMember"],
-                            "ceasn:Competency": ["asn:hasProgressionLevel", "ceasn:creator", "ceasn:hasChild", "ceasn:isChildOf", "ceasn:isPartOf", "ceasn:isTopChildOf", "ceterms:hasTask"]
-                        })
+                        urlRules: this.getRegistryUrlRules(REGISTRY_URL_FIELDS.collection)
                     };
                 } else {
                     // Validation rules for Frameworks
@@ -1024,10 +1092,7 @@ export default {
                             }
                         },
                         validateHierarchy: true,
-                        urlRules: this.getRegistryUrlRules({
-                            "ceasn:CompetencyFramework": ["ceasn:creator", "ceasn:publisher", "asn:hasProgressionModel", "ceasn:hasTopChild"],
-                            "ceasn:Competency": ["asn:hasProgressionLevel", "ceasn:creator", "ceasn:hasChild", "ceasn:isChildOf", "ceasn:isPartOf", "ceasn:isTopChildOf", "ceterms:hasTask"]
-                        })
+                        urlRules: this.getRegistryUrlRules(REGISTRY_URL_FIELDS.framework)
                     };
                 }
             }
@@ -1426,10 +1491,7 @@ export default {
                             }
                         },
                         validateHierarchy: true,
-                        urlRules: this.getRegistryUrlRules({
-                            "asn:ProgressionModel": ["ceasn:creator", "ceasn:publisher", "skos:hasTopConcept", "skos:topConceptOf"],
-                            "asn:ProgressionLevel": ["ceasn:inProgressionModel", "skos:topConceptOf", "ceterms:precededBy", "ceterms:precedes"]
-                        })
+                        urlRules: this.getRegistryUrlRules(REGISTRY_URL_FIELDS.progressionModel)
                     };
                 } else {
                     // Validation rules for Concept Schemes
@@ -1446,10 +1508,7 @@ export default {
                             }
                         },
                         validateHierarchy: true,
-                        urlRules: this.getRegistryUrlRules({
-                            "skos:ConceptScheme": ["ceasn:creator", "ceasn:publisher", "skos:hasTopConcept"],
-                            "skos:Concept": ["ceterms:precededBy", "ceterms:precedes", "skos:inScheme", "skos:topConceptOf"]
-                        })
+                        urlRules: this.getRegistryUrlRules(REGISTRY_URL_FIELDS.conceptScheme)
                     };
                 }
             }
@@ -1603,6 +1662,12 @@ export default {
                 EcRemote.getExpectingString(this.importUrl, null, function(result) {
                     var graph = result["@graph"];
                     if (graph != null) {
+                        const urlErrors = me.getJsonLdRegistryUrlErrors(graph);
+                        if (urlErrors.length > 0) {
+                            me.handleImportErrors(urlErrors);
+                            reject(urlErrors.join("\n"));
+                            return;
+                        }
                         var id = graph[0]["@id"];
                         if (id) {
                             me.repo.search("(@id:\"" + id + "\") AND (@type:Framework)", function() {}, function(frameworks) {
@@ -1711,6 +1776,12 @@ export default {
                     var f = new EcFramework();
                     appStore.setImportFramework(null);
                     for (var i = 0; i < competencies.length; i++) {
+                        // TabStructuredImport uses each line's leading spaces/tabs for the hierarchy
+                        // but keeps them in the name; the indentation is not part of the name.
+                        let name = competencies[i].getName();
+                        if (typeof name === 'string' && name !== name.trim()) {
+                            competencies[i].setName(name.trim());
+                        }
                         EcRepository.cache[competencies[i].shortId()] = competencies[i];
                         f.addCompetency(competencies[i].shortId());
                     }

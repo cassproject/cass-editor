@@ -17,6 +17,14 @@ const lengthWarning = (page) => editor(page).getByText('Group name length max is
 const memberRow = (page, name) => editor(page).locator('.pt-3 > .table-container tbody tr', { hasText: name });
 
 /**
+ * The "Groups" link in the side navigation. Matched on its whole text: hasText alone also matches
+ * the welcome page's "user/groups page" link, which points to #/users too.
+ */
+function groupsNavLink(page) {
+    return page.locator('#app a[href*="#/users"]', { hasText: /^\s*Groups\s*$/ });
+}
+
+/**
  * Logs in and opens the groups page from the side navigation ("Groups").
  * APP BUG (e2e/FINDINGS.md): loading #/users directly as a logged-in user can land on the welcome
  * page: App.vue's currentRoute watcher pushes '/' when the route is /users and isLoggedIn is still
@@ -28,7 +36,7 @@ async function openGroups(app, page, account) {
     await app.login(account);
     // "Groups" only appears once the editor has found the user's person record, and the editor
     // treats the user as logged in (for #/users) only from then on.
-    const groupsLink = page.locator('#app a[href*="#/users"]', { hasText: 'Groups' });
+    const groupsLink = groupsNavLink(page);
     await expect(groupsLink).toBeVisible({ timeout: 60_000 });
     await expect(async () => {
         await groupsLink.click();
@@ -122,7 +130,7 @@ test.describe('Users & groups', () => {
         // Logged out: no "Groups" in the side navigation, and #/users redirects to the welcome page
         // (App.vue currentRoute watcher).
         await app.becomeAnonymous('/users');
-        await expect(page.locator('#app a[href*="#/users"]', { hasText: 'Groups' })).toHaveCount(0);
+        await expect(groupsNavLink(page)).toHaveCount(0);
         await expect(page).not.toHaveURL(/#\/users/, { timeout: 60_000 });
 
         // Logged in: create, name and save.

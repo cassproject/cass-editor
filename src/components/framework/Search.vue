@@ -220,7 +220,7 @@ export default {
             // Sort is not included when there's no search term
             if (searchTerm && searchTerm.length > 0) {
                 var order = this.sortBy === "name.keyword" || this.sortBy === "skos:prefLabel.keyword" ? "asc" : "desc";
-                let type = this.sortBy === "name.keyword" || this.sortBy === "skos:prefLabel.keyword" ? "text" : "date";
+                let type = this.sortBy === "name.keyword" || this.sortBy === "skos:prefLabel.keyword" ? "keyword" : "date";
                 obj.sort = '[ { "' + this.sortBy + '": {"order" : "' + order + '" , "unmapped_type" : "' + type + '",  "missing" : "_last"}} ]';
             }
             const editorStore = useEditorStore();
