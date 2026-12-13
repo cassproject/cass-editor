@@ -542,8 +542,8 @@ test.describe('Configurations', () => {
         await app.login(account);
         const name = unique('CFG-08 config');
         const prop = propertyName('grouped');
-        // Framework properties in two categories, stored in an order other than the table's (id,
-        // first in the table, is in the second one), plus a custom property.
+        // Framework and competency properties in two categories each, stored in an order other
+        // than the table's (id, first in the table, is in the second one), plus a custom property.
         const data = configurationData({ name, frameworkProperties: [{ name: prop, label: 'E2E grouped link' }] });
         const fc = data.frameworkConfig;
         fc['@id'].heading = 'Keys';
@@ -551,6 +551,10 @@ test.describe('Configurations', () => {
         fc['http://schema.org/description'].heading = 'Basics';
         fc[CONTEXT + prop].heading = 'Keys';
         fc.headings = ['Basics', 'Keys'];
+        const cc = data.competencyConfig;
+        cc['@id'].heading = 'Alpha';
+        cc['http://schema.org/name'].heading = 'Beta';
+        cc.headings = ['Beta', 'Alpha'];
         // Served by the page's searches, never saved: the shared server's configuration index is
         // near its field limit for custom properties (CFG-04).
         const config = await page.evaluate((data) => {
@@ -579,8 +583,8 @@ test.describe('Configurations', () => {
         await expect(propertiesIn('framework-properties', 'Basics')).toHaveText(['name', 'description']);
         await expect(propertiesIn('framework-properties', 'Keys')).toHaveText(['id', prop]);
         await expect(propertiesIn('framework-properties', 'No category')).toHaveText(['classification', 'markings']);
-        // Other tables too: no categories on competency properties, the template's on concepts.
-        await expect(headers('competency-properties')).toHaveText(['No category']);
+        // Other tables too, including the template's categories on concepts.
+        await expect(headers('competency-properties')).toHaveText(['Beta', 'Alpha', 'No category']);
         await expect(headers('taxon-properties')).toHaveText(['Keys', 'General', 'Other Labels', 'Documentation', 'Connections']);
 
         // Changing a category moves the row; an emptied category disappears.
@@ -597,10 +601,31 @@ test.describe('Configurations', () => {
         await categoryInput('markings').press('Tab');
         await expect(headers('framework-properties')).toHaveText(['Keys', 'Zeta', 'No category']);
         await expect(propertiesIn('framework-properties', 'Zeta')).toHaveText(['markings']);
+        await categoryInput('id').fill('Alpha');
+        await categoryInput('id').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'Alpha', 'Zeta', 'No category']);
 
-        // Cancelled: nothing is saved.
-        await page.getByRole('navigation').getByText('cancel', { exact: true }).click();
-        await expect(configRow(configPage(page), name)).toBeVisible();
+        // Saving keeps the stored category order (new categories after it, unused ones dropped),
+        // so the groups do not reorder when the configuration is opened again. The save request
+        // is answered here and its body read: nothing reaches the shared server.
+        const saves = [];
+        await page.route('**/*', async (route) => {
+            const body = route.request().postData() ?? '';
+            if (route.request().method() !== 'POST' || !body.includes(name)) return route.fallback();
+            saves.push(body);
+            await route.fulfill({ status: 200, body: '' });
+        });
+        await saveConfiguration(page).click();
+        await expect(configRow(configPage(page), name)).toBeVisible({ timeout: 30_000 });
+        expect(saves).toHaveLength(1);
+        const saved = JSON.parse(/name="data"\r?\n\r?\n(.*)\r?\n/.exec(saves[0])[1]);
+        expect(saved.name).toBe(name);
+        // "General" is added for the properties left without a category (existing behaviour).
+        expect(saved.frameworkConfig.headings).toEqual(['Keys', 'Alpha', 'Zeta', 'General']);
+        expect(saved.competencyConfig.headings).toEqual(['Beta', 'Alpha', 'General']);
+        expect(saved.taxonConfig.headings).toEqual(['Keys', 'General', 'Other Labels', 'Documentation', 'Connections']);
         expect(problems(log)).toEqual([]);
+        // The list may still be searching when the page closes.
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
     });
 });

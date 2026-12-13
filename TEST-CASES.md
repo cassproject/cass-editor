@@ -411,7 +411,9 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   shows a header row per category with that category's properties under it,
   in the config's stored category order (then new categories as first used),
   and a "No category" group last. The changed row moves to its new group
-  without saving; a category left with no properties disappears.
+  without saving; a category left with no properties disappears. Saving keeps
+  the stored category order (new categories after it, unused ones dropped), so
+  the groups do not reorder when the config is opened again.
 
 ---
 
