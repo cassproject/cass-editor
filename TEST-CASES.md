@@ -454,7 +454,9 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. Rename a group beyond 60 chars; add/remove members; save; cancel changes.
 - **Expected:** ">60 chars" disables "done editing" with the length warning;
   save/cancel buttons enable only when the group changed and are clickable
-  native buttons.
+  native buttons. Saving after removing a member gives the group a new key:
+  the removed member can no longer read the group's keys, and the old key no
+  longer changes what the group owns.
 
 ### GRP-03 — Group permissions on content (P2)
 1. Share a framework with a group; verify a group member's access.
