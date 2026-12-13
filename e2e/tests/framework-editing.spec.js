@@ -1,4 +1,4 @@
-// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-13).
+// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-14).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -731,7 +731,7 @@ test.describe('Framework viewing & editing', () => {
         });
     });
 
-    test.describe('FW-13 add competencies from text @P1', () => {
+    test.describe('FW-14 add competencies from text @P1', () => {
         const addFromText = (page) => hierarchyButtons(page).getByRole('button', { name: /add from text/i });
         const textBox = (page) => dialog(page, 'Add competencies from text');
         /** The top-level rows of the hierarchy. */
@@ -759,11 +759,11 @@ test.describe('Framework viewing & editing', () => {
             await expect(textBox(page)).toHaveCount(0, { timeout: CREATE_TIMEOUT });
         }
 
-        test('FW-13 pasted lines are added at the top level, indented lines under the line above @P1', async ({ app, page, account }) => {
+        test('FW-14 pasted lines are added at the top level, indented lines under the line above @P1', async ({ app, page, account }) => {
             await app.login(account);
-            const fw = await app.seedFramework({ name: unique('FW-13'), competencies: ['Existing'] });
+            const fw = await app.seedFramework({ name: unique('FW-14'), competencies: ['Existing'] });
             await openFramework(app, page, fw);
-            const p = unique('FW-13 text');
+            const p = unique('FW-14 text');
 
             await addFromText(page).click();
             await expect(textBox(page)).toContainText(`added at the top level of ${fw.name}`);
@@ -794,12 +794,12 @@ test.describe('Framework viewing & editing', () => {
             await expect(topLevel(page)).toHaveCount(3);
         });
 
-        test('FW-13 with one competency checked, the pasted lines go under it @P1', async ({ app, page, account }) => {
+        test('FW-14 with one competency checked, the pasted lines go under it @P1', async ({ app, page, account }) => {
             await app.login(account);
-            const fw = await app.seedFramework({ name: unique('FW-13 under'), competencies: ['Target', 'Other'] });
+            const fw = await app.seedFramework({ name: unique('FW-14 under'), competencies: ['Target', 'Other'] });
             const target = fw.competencies.Target;
             await openFramework(app, page, fw);
-            const p = unique('FW-13 under text');
+            const p = unique('FW-14 under text');
 
             await check(page, target);
             await addFromText(page).click();
@@ -825,9 +825,9 @@ test.describe('Framework viewing & editing', () => {
             await expect(childList(page, parent).locator(':scope > li')).toHaveAttribute('id', child);
         });
 
-        test('FW-13 a user who cannot edit the framework does not get "add from text" @P1', async ({ app, page, account }) => {
+        test('FW-14 a user who cannot edit the framework does not get "add from text" @P1', async ({ app, page, account }) => {
             await app.login(account);
-            const fw = await app.seedFramework({ name: unique('FW-13 read-only'), foreign: true, competencies: ['Not mine'] });
+            const fw = await app.seedFramework({ name: unique('FW-14 read-only'), foreign: true, competencies: ['Not mine'] });
             await app.waitIndexed(`@id:"${fw.id}"`);
             await openFramework(app, page, fw);
             await expect(page.locator('.lode__hierarchy').getByText('Not mine').first()).toBeVisible();

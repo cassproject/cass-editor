@@ -171,7 +171,7 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   "search to add" work in one click. On a framework you cannot edit none of
   them are shown.
 
-### FW-13 — Add competencies from text (P1)
+### FW-14 — Add competencies from text (P1)
 1. On an owned framework with nothing checked, click "add from text", paste
    three lines with the second indented by a space (or tab), and click "add".
 2. Check one competency, click "add from text" again, paste lines the same way
