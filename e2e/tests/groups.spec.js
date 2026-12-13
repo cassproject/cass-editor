@@ -1,8 +1,9 @@
-// TEST-CASES.md §13 Users & groups (GRP-01 … GRP-03).
+// TEST-CASES.md §13 Users & groups (GRP-01 … GRP-04).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { App } from '../support/app.js';
 import { publicKeyOf } from '../support/assertions.js';
 import { fetchStored, openSeededFramework, openShareModal, shareWith, waitForRoles } from '../support/sharing.js';
+import { listRows, openFilterAndSort, row, search, seedFramework, toggleOption, token, waitIndexedCount } from '../support/frameworks-list.js';
 
 const editor = (page) => page.locator('#user-groups');
 // Its accessible name also holds the icon's "+"; the label itself is the button's text.
@@ -124,6 +125,72 @@ async function personId(page, name) {
         return people.find((p) => p.getName() === name)?.shortId() ?? null;
     }, name);
 }
+
+/** The group's keys (private keys, PEM), oldest first, as the page's user can decrypt them; [] if none. */
+async function groupKeys(page, id) {
+    return await page.evaluate(async (id) => {
+        const caching = EcRepository.caching;
+        EcRepository.caching = false;
+        try {
+            const group = await EcOrganization.get(id);
+            return (await group.getOrgKeys()).map((k) => k.toPem());
+        } catch {
+            return [];
+        } finally {
+            EcRepository.caching = caching;
+        }
+    }, id);
+}
+
+/**
+ * Saves a framework as the holder of one key (a private key, PEM) and nobody else: creates it
+ * (owned by that key) when id is null, else renames it. Returns the id, or the server's error.
+ * A single save (put), as the editor saves a framework.
+ */
+async function saveFrameworkAs(page, keyPem, id, name) {
+    return await page.evaluate(async ({ keyPem, id, name }) => {
+        const eim = new EcIdentityManager();
+        const identity = new EcIdentity();
+        identity.ppk = EcPpk.fromPem(keyPem);
+        eim.addIdentity(identity);
+        const caching = EcRepository.caching;
+        EcRepository.caching = false;
+        try {
+            let f;
+            if (id) {
+                f = await EcFramework.get(id);
+            } else {
+                f = new EcFramework();
+                f.generateId(repo.selectedServer);
+                f.addOwner(identity.ppk.toPk());
+            }
+            f.setName(name);
+            await repo.saveTo(f, null, null, eim);
+            return f.shortId();
+        } catch (e) {
+            return `error: ${e?.message ?? e}`;
+        } finally {
+            EcRepository.caching = caching;
+        }
+    }, { keyPem, id, name });
+}
+
+/** The stored framework's name, read straight from CaSS. */
+async function storedName(page, id) {
+    return await page.evaluate(async (id) => (await (await fetch(id, { cache: 'no-store', headers: { Accept: 'application/json' } })).json()).name, id);
+}
+
+/** The rekey request CaSS stores for an old key (PEM private key): { rekeyPk, owner }, or null. */
+async function rekeyRequestFor(page, oldKeyPem) {
+    return await page.evaluate(async (pem) => {
+        const request = new EcRekeyRequest();
+        request.generateRekeyRequestId(repo.selectedServer, EcPpk.fromPem(pem).toPk());
+        const res = await fetch(request.shortId(), { cache: 'no-store', headers: { Accept: 'application/json' } });
+        return res.ok ? await res.json() : null;
+    }, oldKeyPem);
+}
+
+const publicPem = (page, privatePem) => page.evaluate((pem) => EcPpk.fromPem(pem).toPk().toPem(), privatePem);
 
 test.describe('Users & groups', () => {
     test('GRP-01 create group @P1', async ({ app, page, account, console }) => {
@@ -250,6 +317,61 @@ test.describe('Users & groups', () => {
             await expect(memberRow(page, otherAccount.name)).toHaveCount(0);
             expect(problems(console)).toEqual([]);
         });
+
+        test('removing a member rekeys the group @P1', async ({ app, page, browser, account, otherAccount, console }) => {
+            // Issue #741: a removed member keeps any group key they had, so removing members saves the
+            // group with a new key (EcOrganization.rekeyAndSave) and a rekey request, which makes CaSS
+            // treat the old key as the new one: the old key alone no longer passes for the group.
+            test.slow();
+            await openGroups(app, page, account);
+            const name = unique('Group rekey');
+            const id = await createGroup(page, name, { members: [otherAccount.name] });
+            const [oldKey, ...more] = await groupKeys(page, id);
+            expect(more).toEqual([]);
+
+            const context = await browser.newContext();
+            try {
+                const page2 = await context.newPage();
+                const app2 = new App(page2);
+                await app2.login(otherAccount, '/frameworks');
+                // A member can read the group's key, and with it change what the group owns.
+                expect(await groupKeys(page2, id)).toEqual([oldKey]);
+                const fwId = await saveFrameworkAs(page2, oldKey, null, unique('Group owned'));
+                expect(fwId).toMatch(/^http/);
+                const memberName = unique('Renamed by a member');
+                expect(await saveFrameworkAs(page2, oldKey, fwId, memberName)).toBe(fwId);
+                expect(await storedName(page, fwId)).toBe(memberName);
+
+                // Remove them and save.
+                await removeMember(page, otherAccount.name);
+                await saveButton(page).click();
+                await expect(saveButton(page)).toHaveCount(0, { timeout: 60_000 });
+                await groupsReady(page);
+
+                // The group has a new current key; the old one is kept for reading older data.
+                await expect.poll(async () => (await groupKeys(page, id)).length, { timeout: 60_000 }).toBe(2);
+                const [kept, newKey] = await groupKeys(page, id);
+                expect(kept).toBe(oldKey);
+                expect(newKey).not.toBe(oldKey);
+                // CaSS stores the rekey request: the old key forwards to the new one.
+                const request = await rekeyRequestFor(page, oldKey);
+                expect(request).toMatchObject({ rekeyPk: await publicPem(page, oldKey), owner: [await publicPem(page, newKey)] });
+
+                // The removed member, logged in again, gets no group key...
+                await app2.login(otherAccount, '/frameworks');
+                await expect.poll(() => groupKeys(page2, id)).toEqual([]);
+                // ...and the old key they kept no longer changes what the group owns.
+                expect(await saveFrameworkAs(page2, oldKey, fwId, unique('Renamed by a removed member'))).toMatch(/Only an owner of an object may change it/);
+                expect(await storedName(page, fwId)).toBe(memberName);
+                // The group, with its new key, still can.
+                const groupName = unique('Renamed by the group');
+                expect(await saveFrameworkAs(page, newKey, fwId, groupName)).toBe(fwId);
+                expect(await storedName(page, fwId)).toBe(groupName);
+            } finally {
+                await context.close();
+            }
+            expect(problems(console)).toEqual([]);
+        });
     });
 
     test('GRP-03 group permissions on content @P2', async ({ app, page, browser, account, otherAccount, console }) => {
@@ -296,5 +418,80 @@ test.describe('Users & groups', () => {
         } finally {
             await context.close();
         }
+    });
+
+    // cass-editor#811: the frameworks of a group the user belongs to can be told from the rest.
+    test('GRP-04 my groups\' frameworks show under "Owned by me" and when searching by the group\'s name @P2', async ({ app, page, account, console }) => {
+        // A group save, then two framework list loads.
+        test.slow();
+        await openGroups(app, page, account);
+        const t = token('grpfw');
+        const groupWord = token('grpname');
+        const groupName = `Group ${groupWord} ${t}`;
+        await createGroup(page, groupName);
+
+        // A framework owned only by the group (not by the user), and one owned by someone else.
+        const { groupPem, id, name } = await page.evaluate(async ({ groupName, name }) => {
+            const groups = await EcOrganization.search(window.repo, `"${groupName}"`, null, null, { size: 20 });
+            const ppk = await groups.find((g) => g.getName() === groupName).getCurrentOrgKey();
+            const eim = new EcIdentityManager();
+            const identity = new EcIdentity();
+            identity.ppk = ppk;
+            eim.addIdentity(identity);
+            const f = new EcFramework();
+            f.generateId(repo.selectedServer);
+            f.setName(name);
+            f.addOwner(ppk.toPk());
+            await repo.multiput([f], null, null, eim);
+            return { groupPem: ppk.toPk().toPem(), id: f.shortId(), name };
+        }, { groupName, name: `GRP-04 group's ${t}` });
+        const theirs = await seedFramework(page, { name: `GRP-04 theirs ${t}`, foreign: true });
+        // A person whose name also matches t (and who owns nothing), so that searching owner names
+        // for t finds both a person and the group.
+        await page.evaluate(async (personName) => {
+            const ppk = EcPpk.generateKey();
+            const eim = new EcIdentityManager();
+            const identity = new EcIdentity();
+            identity.ppk = ppk;
+            eim.addIdentity(identity);
+            const person = new EcPerson();
+            person.assignId(repo.selectedServer, ppk.toPk().fingerprint());
+            person.addOwner(ppk.toPk());
+            person.name = personName;
+            await repo.multiput([person], null, null, eim);
+        }, `Person ${t}`);
+        await waitIndexedCount(page, `@type:Framework AND ${t}`, 2);
+        await waitIndexedCount(page, `@type:Person AND ${t}`, 1);
+        expect((await fetchStored(page, id)).owner).toEqual([groupPem]);
+
+        // The editor adds the keys of the user's groups to the user's identities after login.
+        await app.open('/frameworks');
+        await expect.poll(() => page.evaluate((pem) => EcIdentityManager.default.ids.some((i) => i.ppk.toPk().toPem() === pem), groupPem), { timeout: 60_000 }).toBe(true);
+        await search(page, t);
+        await expect(listRows(page)).toHaveCount(2);
+
+        // Owned by me: the group's framework, not the other one.
+        const panel = await openFilterAndSort(page);
+        await toggleOption(panel, 'ownedByMe');
+        await expect(page.locator('#ownedByMe')).toBeChecked();
+        await expect(row(page, theirs.name)).toHaveCount(0);
+        await expect(row(page, name)).toBeVisible();
+        await expect(listRows(page)).toHaveCount(1);
+        await toggleOption(panel, 'ownedByMe');
+        await expect(listRows(page)).toHaveCount(2);
+
+        // Search applied to "Owner name" only: a word of the group's name finds its framework...
+        await toggleOption(panel, 'ownerName');
+        await expect(page.locator('#ownerName')).toBeChecked();
+        await search(page, groupWord);
+        await expect(row(page, name)).toBeVisible();
+        await expect(listRows(page)).toHaveCount(1);
+        // ...and so does a word that also matches a person's name. (List.vue joins the people's and
+        // the groups' owner clauses without " OR "; CaSS's query_string defaults to OR, so it works.)
+        await search(page, t);
+        await expect(row(page, name)).toBeVisible();
+        await expect(row(page, theirs.name)).toHaveCount(0);
+        await expect(listRows(page)).toHaveCount(1);
+        expect(problems(console)).toEqual([]);
     });
 });

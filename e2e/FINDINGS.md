@@ -46,9 +46,13 @@ passed" — at which point remove the `test.fail()` line.
 | Confirming a competency delete before its usage counts loaded threw | `DeleteCompetencyConfirm.vue` |
 | A CSV ending with a line break (as spreadsheet programs save them) failed to import: its empty last row was reported as missing required fields (#1428) | `utils/csv.js`, `mixins/import.js` |
 | The configuration list showed only the first page (~50) | `mixins/configuration.js` |
+| Share Assertions: a failed search for people left both lists empty, as if there were no users, and threw an uncaught error (#1400) | `ShareAssertions.vue` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
 | AUTH-05: the copy/cut/paste/clipboard toolbar showed on frameworks the user cannot edit (#671 hides the whole editing toolbar from them) | `Hierarchy.vue` |
+| Remote CaSS import of a single framework or taxonomy ended on the list instead of showing its preview: shortening the list to the selection cleared the selection, so the next pass dropped the item being imported (IMP-07) | `ImportServer.vue` |
+| Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
+| Paste Text showed the internal status "parseText" while saving | `ImportTabs.vue` |
 | A type schema needed before the startup preload of the app's own copy finished was fetched from schema.cassproject.org directly (up to ~160 times per page), so rows rendered meanwhile stayed nameless offline (#979) | `stores/lode.js` `loadSchema`, used by `App.vue`, `Thing.vue`, `ThingEditing.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
@@ -62,19 +66,23 @@ passed" — at which point remove the `test.fail()` line.
 | DND-04 | Shift+ArrowLeft un-nests to one place above the last item |
 | IMP-05 | The detected format is not shown, only counts |
 | IMP-06 | Paste Text's status no longer matches the string `Hierarchy.vue` checks, so export / import again / view in editor never appear |
-| IMP-07 | Remote CaSS import of a single framework never shows the preview |
 | TAX-01, PROG-01 | Concept/progression drag and drop: moving up lands wrong (`v-model` on a read-only computed); dropping a top-level level on the title duplicates it; the first drag in a page session throws while `HierarchyNode` lazy-loads. Not reproduced on demand: progression-model field edits are sometimes lost (the test re-enters them until saved) |
 | DIR-04 | Deleting a directory leaves its frameworks behind, still pointing at it |
 | CFG-06 | The ConfigurationNotPermitted modal never shows on the framework page |
 | CFG-01 | One configuration without `frameworkConfig["@id"]` crashes the Configurations page |
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
+| REG-05 | `src/main.js` caps fetches in flight at 10, but wraps `globalThis.fetch` after `import 'cassproject'`, whose `EcRemote` has already kept the original `fetch`: no CaSS request is capped. Opening a 300-competency framework sends its 270 relation requests at once (#771) |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).
 
 Not fixed on purpose: query values keep `+` instead of a space (`main.js`), because embedding hosts may
 pass unencoded base64 values that contain a literal `+`.
+
+Harmless: the "Owner name" search joins its people's and groups' `\*owner` clauses without `OR`
+(`List.vue`, `DirectoryList.vue` `buildSearch`); CaSS's `query_string` defaults to OR, so a term matching
+both a person and a group still finds both (GRP-04).
 
 ## cassproject library and CaSS server (filed)
 

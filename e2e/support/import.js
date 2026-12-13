@@ -39,14 +39,15 @@ export async function serveJson(page, url, json) {
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const GUID_PATH = /(data\/schema\.cassproject\.org\.0\.4\.\w+\/)x(?=[0-9a-f]{8}-)/g;
+const GUID_PATH = /(data\/schema\.cassproject\.org\.0\.4\.[\w.]+\/)x(?=[0-9a-f]{8}-)/g;
 
 /**
  * The id an object of the test server has on the fake remote server of proxyCass: another host,
  * and an "x" before the guid (the CaSS server treats objects whose type and guid match an
- * existing object as that object, whatever the host, so a copy needs a guid of its own).
+ * existing object as that object, whatever the host, so a copy needs a guid of its own). Any
+ * type, including dotted ones such as skos.ConceptScheme.
  */
-export const remoteIdOf = (id, remote, cass) => id.replace(new RegExp(`^${escapeRe(cass)}(data/schema\\.cassproject\\.org\\.0\\.4\\.\\w+/)`), `${remote}$1x`);
+export const remoteIdOf = (id, remote, cass) => id.replace(new RegExp(`^${escapeRe(cass)}(data/schema\\.cassproject\\.org\\.0\\.4\\.[\\w.]+/)`), `${remote}$1x`);
 
 /**
  * Makes remote (e.g. http://remote-cass.test/api/) behave as a second CaSS server holding copies
@@ -55,20 +56,24 @@ export const remoteIdOf = (id, remote, cass) => id.replace(new RegExp(`^${escape
  */
 export async function proxyCass(page, remote, cass) {
     const toLocal = (text) => text.split(remote).join(cass).replace(GUID_PATH, '$1');
-    const toRemote = (text) => text.replace(new RegExp(`${escapeRe(cass)}(data/schema\\.cassproject\\.org\\.0\\.4\\.\\w+/)(?=[0-9a-f]{8}-)`, 'g'), `${remote}$1x`).split(cass).join(remote);
+    const toRemote = (text) => text.replace(new RegExp(`${escapeRe(cass)}(data/schema\\.cassproject\\.org\\.0\\.4\\.[\\w.]+/)(?=[0-9a-f]{8}-)`, 'g'), `${remote}$1x`).split(cass).join(remote);
     await page.route(`${remote}**`, async (route) => {
         const request = route.request();
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
         const postData = request.postDataBuffer();
+        let body = postData?.toString('latin1').replace(GUID_PATH, '$1');
+        // Bodies keep the remote host: signature sheets name the server they are for. A search
+        // query (the "data" part) may name remote ids, e.g. skos:inScheme:"<remote scheme id>".
+        if (body && /\/sky\/repo\/search/.test(request.url())) {
+            body = body.replace(/(name="data"\r\n\r\n)([\s\S]*?)(\r\n--)/, (all, head, query, tail) => head + toLocal(query) + tail);
+        }
         const response = await route.fetch({
             url: toLocal(request.url()),
-            // Bodies keep the remote host: signature sheets name the server they are for.
-            ...(postData ? { postData: Buffer.from(postData.toString('latin1').replace(GUID_PATH, '$1'), 'latin1') } : {}),
+            ...(body != null ? { postData: Buffer.from(body, 'latin1') } : {}),
         });
-        const body = toRemote(await response.text());
         const headers = { ...response.headers(), ...CORS };
         for (const name of ['content-length', 'content-encoding', 'transfer-encoding']) delete headers[name];
-        return route.fulfill({ status: response.status(), headers, body });
+        return route.fulfill({ status: response.status(), headers, body: toRemote(await response.text()) });
     });
 }
 

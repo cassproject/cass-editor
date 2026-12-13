@@ -1,8 +1,8 @@
 // Helpers for the hierarchy (drag & drop) tests, TEST-CASES.md §4.
 //
 // The hierarchy is vuedraggable (SortableJS) with forceFallback: true, so a drag needs real
-// mouse events (down on the ".handle" icon, several moves, up); locator.dragTo's HTML5 drag
-// events are ignored.
+// mouse (or touch) events (down on the ".handle" icon, several moves, up); locator.dragTo's
+// HTML5 drag events are ignored.
 import { expect } from '@playwright/test';
 
 /** The <li> of a competency in the hierarchy (its id attribute is the competency's id). */
@@ -96,6 +96,43 @@ export async function waitForHierarchy(page, ids) {
     }
 }
 
+/** The centre of an element on screen. */
+async function center(locator) {
+    const b = await locator.boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+/**
+ * One finger on the touch screen, with the same move / down / up calls as page.mouse.
+ * page.touchscreen only taps, so the touches go through the Chrome DevTools Protocol
+ * (Input.dispatchTouchEvent): the browser then fires real touch and pointer events
+ * (pointerType "touch"), as for a finger.
+ */
+async function touchPointer(page) {
+    const cdp = await page.context().newCDPSession(page);
+    let at = { x: 0, y: 0 };
+    let touching = false;
+    const send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+    return {
+        async move(x, y, { steps = 1 } = {}) {
+            const from = at;
+            for (let i = 1; i <= steps; i++) {
+                at = { x: from.x + (x - from.x) * i / steps, y: from.y + (y - from.y) * i / steps };
+                if (touching) await send('touchMove', at);
+            }
+        },
+        async down() {
+            touching = true;
+            await send('touchStart', at);
+        },
+        async up() {
+            touching = false;
+            await send('touchEnd');
+            await cdp.detach();
+        },
+    };
+}
+
 /** Where the drag's placeholder (Sortable's ghost, the dragged <li>) currently sits. */
 async function ghostPlace(page) {
     return await page.evaluate(() => {
@@ -113,8 +150,10 @@ async function ghostPlace(page) {
  * as soon as the placeholder is in place; SortableJS runs in fallback mode, hence real mouse
  * events. Fails if no position over the target puts the placeholder there, unless mustPlace is
  * false (the drop is then made wherever the placeholder ended up, for tests that check the outcome).
+ * With touch: true the drag is a finger on a touch screen instead of the mouse (the page needs a
+ * context with hasTouch: true); see touchPointer.
  */
-export async function dragTo(page, fromId, where, { mustPlace = true } = {}) {
+export async function dragTo(page, fromId, where, { mustPlace = true, touch = false } = {}) {
     const target = where.title ? page.locator('#framework_drag')
         : nodeRow(page, where.into ?? where.before ?? where.after);
     const placed = (g) => g != null && (
@@ -127,28 +166,30 @@ export async function dragTo(page, fromId, where, { mustPlace = true } = {}) {
         : where.into ? [0.85, 0.9, 0.93, 0.95, 0.97, 0.99, 1.02, 1.05]
             : where.before ? [0.2, 0.1, 0.3, 0.05, 0.4]
                 : [0.75, 0.8, 0.7, 0.85, 0.6, 0.9];
+    const pointer = touch ? await touchPointer(page) : page.mouse;
     const row = nodeRow(page, fromId);
-    await row.hover();
+    // A finger has no hover: a tap on the row shows its buttons, as it does on a phone or tablet.
+    if (touch) await page.touchscreen.tap(...Object.values(await center(row.locator('.lode__thing-heading, .lode__thing').first())));
+    else await row.hover();
     const handle = row.locator('.handle-button');
     await expect(handle).toBeVisible();
-    const hb = await handle.boundingBox();
-    const start = { x: hb.x + hb.width / 2, y: hb.y + hb.height / 2 };
-    await page.mouse.move(start.x, start.y);
-    await page.mouse.down();
+    const start = await center(handle);
+    await pointer.move(start.x, start.y);
+    await pointer.down();
     // Sortable starts dragging after the pointer has moved a little.
-    await page.mouse.move(start.x + 5, start.y + 5, { steps: 5 });
+    await pointer.move(start.x + 5, start.y + 5, { steps: 5 });
     await expect(page.locator('.ghost-drag')).toHaveCount(1);
     let last = null;
     for (let attempt = 0; attempt < 2 && !placed(last); attempt++) {
         for (const y of ys) {
             const tb = await target.boundingBox();
             // The title is reached in one jump, so rows on the way do not capture the drag.
-            await page.mouse.move(tb.x + tb.width * 0.4, tb.y + tb.height * y, { steps: where.title ? 1 : 8 });
+            await pointer.move(tb.x + tb.width * 0.4, tb.y + tb.height * y, { steps: where.title ? 1 : 8 });
             last = await ghostPlace(page);
             if (placed(last)) break;
         }
     }
-    await page.mouse.up();
+    await pointer.up();
     await expect(page.locator('.ghost-drag')).toHaveCount(0);
     if (!mustPlace) return;
     expect(placed(last), `drop position for ${JSON.stringify(where)}; placeholder was at ${JSON.stringify(last)}`).toBeTruthy();

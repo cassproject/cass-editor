@@ -71,6 +71,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### FWL-02 — Search (P1)
 1. Type part of a framework name in the search bar; press Enter or click 🔍.
 - **Expected:** List filters to matches; clearing the search restores the list.
+  A word also finds names where it is followed by `'s`, in any case ("sinek"
+  finds "Sinek's"; #629).
 
 ### FWL-03 — Filters and sort (P1)
 1. Toggle "Owned By Me", "Not Owned By Me", "Config Matches Default" quick
@@ -205,6 +207,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   enable/disable correctly (they are native buttons; disabled state follows
   clipboard/selection state).
 
+### DND-06 — Drag and drop by touch (P2)
+1. On a touch screen (phone, tablet), tap a competency, then drag it by its
+   handle with a finger to another place, and onto another competency.
+- **Expected:** Same results as DND-01 / DND-02; the finger moves the
+  competency, not the page (the page does not scroll with the drag).
+
 ---
 
 ## 5. Import
@@ -245,13 +253,19 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### IMP-06 — Paste Text import (P2)
 1. "Paste Text" → paste a competency list / tabbed hierarchy → adjust as
    prompted.
-- **Expected:** Live preview builds competencies from the text; "Competency
-  detected" status; import completes.
+2. Open "info"; try to import without a framework name; import.
+- **Expected:** Live preview builds competencies from the text, beside the text
+  box, showing indented lines nested; "info" explains how to nest (1 space per
+  level); import stays disabled until the framework has a name; while saving
+  the status says so ("Saving the framework..."); import completes and opens
+  the new framework in the editor.
 
 ### IMP-07 — Remote server import (P2)
 1. "Remote Server" → enter another CASS endpoint → select frameworks → import.
-- **Expected:** Remote list loads, selected frameworks copy to the local
-  server, progress and completion are reported.
+2. Repeat for taxonomies (import with `?concepts=true`).
+- **Expected:** Remote list loads, selected frameworks (or taxonomies, with
+  their concepts) copy to the local server, progress and completion are
+  reported; importing a single one shows its preview.
 
 ### IMP-08 — Cancel / import again (P2)
 1. During or after an import, use "cancel" and "import again".
@@ -363,7 +377,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### CFG-01 — Create and save a configuration (P1)
 1. `#/configuration` → "create new configuration" → rename it → save.
 - **Expected:** Config appears in the list with its name (not "New
-  Configuration" — verify the rename stuck).
+  Configuration" — verify the rename stuck), also when the server holds more
+  configurations than one search page (50; #1362).
 
 ### CFG-02 — Set as framework default (P0)
 1. Open an owned framework → click the toolbar configuration button ("No
@@ -433,6 +448,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### ASSN-05 — Share assertions (P2)
 1. Share → ShareAssertions modal → select a contact and share.
 - **Expected:** Encrypted assertion share completes without console errors.
+  If the search for people fails, the modal says so instead of showing empty
+  lists (#1400).
 
 ---
 
@@ -471,11 +488,21 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. Rename a group beyond 60 chars; add/remove members; save; cancel changes.
 - **Expected:** ">60 chars" disables "done editing" with the length warning;
   save/cancel buttons enable only when the group changed and are clickable
-  native buttons.
+  native buttons. Saving after removing a member gives the group a new key:
+  the removed member can no longer read the group's keys, and the old key no
+  longer changes what the group owns.
 
 ### GRP-03 — Group permissions on content (P2)
 1. Share a framework with a group; verify a group member's access.
 - **Expected:** Membership grants the shared role.
+
+### GRP-04 — Find my groups' frameworks (P2)
+1. As a member of a group, open `#/frameworks` with a framework owned only by
+   the group.
+2. Filter & sort → "Owned by me"; then apply search to "Owner name" and search
+   for a word of the group's name.
+- **Expected:** The group's framework is listed in both cases; frameworks owned
+  by others are not (#811).
 
 ---
 
@@ -569,6 +596,12 @@ import URL flow → crosswalk to alignment step → configurations → timeline.
 1. Grep-level check (code review, not UI): no `this.$store`, `mapGetters`,
    `mapMutations`, or Vuex imports; Pinia store calls use members that exist.
 - **Expected:** `npm run lint` passes with 0 errors.
+
+### REG-05 — Large framework (P1)
+1. Open a framework of a few hundred competencies; expand all and scroll to the
+   end.
+- **Expected:** No failed requests and no console errors; at most 10 requests
+  to CaSS are in flight at once (#771).
 
 ---
 

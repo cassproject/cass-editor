@@ -145,3 +145,36 @@ export async function openConfigurations(app, name) {
 export async function browserDefaultId(page) {
     return await page.evaluate((key) => localStorage.getItem(key), BROWSER_DEFAULT_KEY);
 }
+
+/**
+ * Makes this page's search for all configurations (`@type:Configuration`, as the configuration list
+ * sends it) answer as a server holding `extra` (configurations' JSON with an @id) ahead of its own
+ * configurations would: the extra ones come first and the list is cut to the size asked for (CaSS
+ * answers 50 when none is given). Nothing is
+ * saved, so the shared server's configuration screens stay as they are. See addConfigurationToSearches.
+ */
+export async function addConfigurationsAheadInSearches(page, extra) {
+    const guidOf = (id) => id.split('/').findLast((part) => /^[0-9a-f-]{36}$/.test(part));
+    const byGuid = new Map(extra.map((c) => [guidOf(c['@id']), c]));
+    await page.route(/\/sky\/repo\/search/, async (route) => {
+        const body = route.request().postData() ?? '';
+        // Only the list's own search: a query for anything narrower would not match the extra ones.
+        if (/name="data"\r?\n\r?\n(.*)\r?\n/.exec(body)?.[1].trim() !== '@type:Configuration') return route.fallback();
+        const params = JSON.parse(/name="searchParams"\r?\n\r?\n(.*)\r?\n/.exec(body)?.[1] ?? '{}');
+        const size = params.size ?? 50;
+        const response = await route.fetch();
+        const list = await response.json();
+        if (!Array.isArray(list)) return route.fulfill({ response });
+        const ids = list.length > 0 && typeof list[0] !== 'string';
+        const all = [...extra.map((c) => (ids ? c : c['@id'])), ...list];
+        await route.fulfill({ response, json: all.slice(0, size) });
+    });
+    await page.route(/\/sky\/repo\/multiGet/, async (route) => {
+        const body = route.request().postData() ?? '';
+        const wanted = [...byGuid.keys()].filter((guid) => body.includes(guid));
+        if (wanted.length === 0) return route.fallback();
+        const response = await route.fetch();
+        const list = await response.json();
+        await route.fulfill({ response, json: [...(Array.isArray(list) ? list : []), ...wanted.map((guid) => byGuid.get(guid))] });
+    });
+}

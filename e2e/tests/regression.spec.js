@@ -1,10 +1,12 @@
-// TEST-CASES.md §17 Cross-cutting regression checks (REG-01 … REG-04).
+// TEST-CASES.md §17 Cross-cutting regression checks (REG-01 … REG-05).
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { test, expect, unique, problems } from '../support/fixtures.js';
+import { CASS_URL } from '../support/env.js';
+import { openSeededFramework } from '../support/sharing.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = path.join(ROOT, 'src');
@@ -437,4 +439,90 @@ test.describe('REG-04 store method conventions @P2', () => {
         const errors = results.flatMap((r) => r.messages.filter((m) => m.severity === 2).map((m) => `${rel(r.filePath)}:${m.line} ${m.ruleId}: ${m.message}`));
         expect(errors).toEqual([]);
     });
+});
+
+// ---------------------------------------------------------------------------------------------
+// REG-05 Large framework
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Watches the page's requests to CaSS: how many are in flight at once, and which fail (no response,
+ * or a 5xx). 404s are left out: an open editor re-fetches objects other tests change, and those
+ * may be gone (see IGNORED_CONSOLE in support/fixtures.js).
+ */
+function watchCassRequests(page) {
+    const cass = new URL(CASS_URL).origin;
+    const watch = { inFlight: new Set(), max: 0, total: 0, failed: [] };
+    page.on('request', (r) => {
+        if (!r.url().startsWith(cass)) return;
+        watch.inFlight.add(r);
+        watch.total++;
+        watch.max = Math.max(watch.max, watch.inFlight.size);
+    });
+    page.on('requestfinished', async (r) => {
+        if (!watch.inFlight.delete(r)) return;
+        const response = await r.response().catch(() => null);
+        if (response != null && response.status() >= 500) watch.failed.push(`${response.status()} ${r.method()} ${r.url()}`);
+    });
+    page.on('requestfailed', (r) => {
+        if (!watch.inFlight.delete(r)) return;
+        watch.failed.push(`${r.failure()?.errorText} ${r.method()} ${r.url()}`);
+    });
+    return watch;
+}
+
+/**
+ * Seeds a framework of 300 competencies (30 top-level ones with 9 children each, so 270
+ * relations), opens it, expands it and scrolls through all of it so every node loads its details,
+ * then waits until the editor has stopped talking to CaSS. Returns the request watch.
+ */
+async function loadLargeFramework(app, page) {
+    const TOP = 30;
+    const CHILDREN = 9;
+    const competencies = Array.from({ length: TOP }, (_, i) => ({
+        name: `Large ${i + 1}`,
+        children: Array.from({ length: CHILDREN }, (_, j) => `Large ${i + 1}.${j + 1}`),
+    }));
+    const fw = await app.seedFramework({ name: unique('Large framework'), competencies });
+    expect(Object.keys(fw.competencies)).toHaveLength(TOP * (CHILDREN + 1));
+
+    const watch = watchCassRequests(page);
+    await openSeededFramework(app, page, fw.id, 'Large 1');
+    // A framework this size opens collapsed: expand all, then scroll through the whole hierarchy.
+    await page.locator('.lode__hierarchy .hierarchy-buttons .fa-caret-right').first().click();
+    for (let i = 1; i <= TOP; i++) {
+        const last = page.locator(`li[id="${fw.competencies[`Large ${i}.${CHILDREN}`]}"]`);
+        await last.scrollIntoViewIfNeeded();
+        await expect(last).toContainText(`Large ${i}.${CHILDREN}`, LOAD);
+    }
+    let quietSince = Date.now();
+    await expect.poll(() => {
+        if (watch.inFlight.size > 0) quietSince = Date.now();
+        return Date.now() - quietSince;
+    }, { timeout: 120_000, intervals: [250] }).toBeGreaterThan(3_000);
+    test.info().annotations.push({ type: 'CaSS requests', description: `${watch.total}, at most ${watch.max} in flight at once` });
+    return watch;
+}
+
+// cass-editor#771: once a very large framework had loaded, thousands of per-competency searches
+// failed for lack of browser resources. The per-competency searches now go through p-limit (50 at
+// a time, CASS-860) and a node loads its details only when it scrolls into view.
+test('REG-05 a large framework loads without failed requests or console errors @P1', async ({ app, page, account, console }) => {
+    test.slow(); // seeds and renders 300 competencies
+    await app.login(account);
+    const watch = await loadLargeFramework(app, page);
+    expect(watch.failed, 'failed requests to CaSS').toEqual([]);
+    expect(problems(console)).toEqual([]);
+});
+
+// src/main.js wraps globalThis.fetch to keep at most 10 requests in flight, but it is installed
+// after `import 'cassproject'`, whose EcRemote has already kept a reference to the original fetch.
+// So the cap never applies to CaSS requests: opening the framework above sends a signed GET for
+// every relation at once. This test describes the intended bound and fails until the cap applies.
+test('REG-05 a large framework keeps at most 10 requests to CaSS in flight (known bug: the fetch cap misses cassproject) @P1', async ({ app, page, account }) => {
+    test.fail(true, 'src/main.js caps fetch after cassproject has captured the original fetch, so CaSS requests are not capped (270 in flight for 270 relations); see e2e/FINDINGS.md');
+    test.slow(); // seeds and renders 300 competencies
+    await app.login(account);
+    const watch = await loadLargeFramework(app, page);
+    expect(watch.max, 'requests to CaSS in flight at once').toBeLessThanOrEqual(10);
 });
