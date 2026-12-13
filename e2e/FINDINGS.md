@@ -48,6 +48,7 @@ passed" — at which point remove the `test.fail()` line.
 | The configuration list showed only the first page (~50) | `mixins/configuration.js` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
+| A type schema needed before the startup preload of the app's own copy finished was fetched from schema.cassproject.org directly (up to ~160 times per page), so rows rendered meanwhile stayed nameless offline (#979) | `stores/lode.js` `loadSchema`, used by `App.vue`, `Thing.vue`, `ThingEditing.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
 
@@ -68,7 +69,6 @@ passed" — at which point remove the `test.fail()` line.
 | CFG-01 | One configuration without `frameworkConfig["@id"]` crashes the Configurations page |
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
-| REG-02 | `Thing.vue`/`ThingEditing.vue` fetch a type schema from schema.cassproject.org directly (up to ~160 times per page) when the startup preload of the app's own copy has not finished; rows rendered meanwhile stay nameless offline |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).
