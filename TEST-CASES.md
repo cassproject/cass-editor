@@ -111,7 +111,9 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. On an owned framework, click "add" → "create new".
 2. Type a name in the textarea, blur, click "done".
 - **Expected:** Competency appears in the hierarchy with its name; item count
-  chip increments; persists after reload.
+  chip increments; persists after reload. When the edit modal opens, the name
+  box has keyboard focus with the "New Competency" placeholder selected, so
+  typing replaces it without clicking or clearing the box first.
 
 ### FW-04 — Add child competency (P1)
 1. Hover an existing competency, use its add/child affordance (or add while a
@@ -301,6 +303,15 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
    filter buttons.
 - **Expected:** Node visibility filters accordingly on both sides.
 
+### XW-05 — Private framework with nested competencies (P1)
+1. Make a framework with a nested competency private, then reload the editor
+   (nothing decrypted cached yet).
+2. `#/crosswalk` → select it as source, pick a target, align the nested
+   competency and save.
+- **Expected:** The crosswalk loads both hierarchies with no console error; the
+  alignment saves and the source framework stays private.
+  *(Regression #1401: failed with "Incompatible type: …EncryptedValue".)*
+
 ---
 
 ## 8. Taxonomies (concept schemes) & progression models
@@ -383,6 +394,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. Delete an owned config; open a config owned by someone else.
 - **Expected:** Delete confirm modal works; a config owned by someone else only
   offers a read-only view (eye button), with no edit or delete.
+
+### CFG-07 — Display category suggestions (P2)
+1. Edit a config → type a display category on one property → open another
+   property's display category (in the table or in "add custom … property").
+- **Expected:** The categories already used in the config are suggested, each
+  once; a new category can still be typed.
 
 ---
 
@@ -509,6 +526,13 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. Navigate to `#/no-such-page`.
 - **Expected:** The 404 (NotFound) view renders; `#/403` and `#/500` render
   their views.
+
+### URL-07 — `sortBy=` initial sort (P2)
+1. Open `#/frameworks` with `sortBy=lastEdited`, then with `sortBy=dateCreated`,
+   then with an unknown value (e.g. `sortBy=bogus`).
+- **Expected:** The list is sorted by last modified / created date (newest
+  first) and Filter & sort shows that option selected. An unknown value is
+  ignored: the list is alphabetical (the default) and the page works normally.
 
 ---
 

@@ -5,6 +5,22 @@ globalThis.jsonld = jsonld;
 
 // Module-level state reference for documentLoader (set after store creation)
 let _storeInstance = null;
+// Schema loads in progress, by type, so the components that need a type at the same time share one request.
+const _schemaLoads = {};
+
+/**
+ * Where to fetch a schema.cassproject.org document: this app's own copy (public/schema.cassproject.org/),
+ * so the editor works without internet access (#979). Directories are served as their index.json-ld; a
+ * last segment containing "2" is a file (0.4/cass2ceasn). Other URLs are returned unchanged.
+ */
+export function localSchemaUrl(url) {
+    let index = url.indexOf('schema.cassproject.org');
+    if (index === -1) {
+        return url;
+    }
+    let ending = url.substring(url.lastIndexOf('/')).includes('2') ? "" : "/index.json-ld";
+    return window.location.origin + window.location.pathname + url.substring(index) + ending;
+}
 
 function trimUrl(url) {
     if (!url) {
@@ -92,16 +108,7 @@ export const useLodeStore = defineStore('lode', {
                         documentUrl: originalUrl
                     };
                 }
-                let fetchUrl = url;
-                let index = fetchUrl.indexOf('schema.cassproject.org');
-                let ending = "";
-                if (fetchUrl.substring(fetchUrl.lastIndexOf('/')).indexOf('2') === -1) {
-                    ending = "/index.json-ld";
-                }
-                if (index !== -1) {
-                    fetchUrl = fetchUrl.substring(index);
-                    fetchUrl = window.location.origin + window.location.pathname + fetchUrl + ending;
-                }
+                let fetchUrl = localSchemaUrl(url);
                 _inflight[originalUrl] = fetch(fetchUrl, {
                     headers: {"Accept": "application/json"}
                 }).then(async(resp) => {
@@ -135,6 +142,48 @@ export const useLodeStore = defineStore('lode', {
                     };
                 }
             };
+        },
+        // Loads the schema (not the context) for a type and indexes it in schemata, once: callers asking
+        // while it loads share the request. Rejects if it cannot be loaded; a later call tries again.
+        loadSchema(type) {
+            if (this.schemata[type] !== undefined || type.includes("EncryptedValue")) {
+                return Promise.resolve();
+            }
+            if (!_schemaLoads[type]) {
+                let url = type.includes("schema.org") ? type + ".jsonld" : type;
+                _schemaLoads[type] = fetch(localSchemaUrl(url), {headers: {"Accept": "application/json"}})
+                    .then((resp) => {
+                        if (!resp.ok) throw new Error("Failed to fetch " + url);
+                        return resp.json();
+                    })
+                    .then(async(context) => {
+                        this.setRawSchemata({id: type, obj: context});
+                        let expanded = await jsonld.expand(context);
+                        this.processSchemata({id: type, obj: expanded});
+                    })
+                    .finally(() => {
+                        delete _schemaLoads[type];
+                    });
+            }
+            return _schemaLoads[type];
+        },
+        // Loads the schema a Thing of this type needs (Thing.vue and ThingEditing.vue). Returns a promise
+        // while it loads, or null when there is nothing to load (schema.org types, encrypted values, or an
+        // already loaded schema), so callers can carry on synchronously. A failed load resolves too.
+        loadSchemaForType(type) {
+            if (type.startsWith("http://schema.org/")) {
+                return null;
+            } else if (type.includes("ConceptScheme")) {
+                type = "https://schema.cassproject.org/0.4/skos/ConceptScheme";
+            } else if (type.includes("Concept")) {
+                type = "https://schema.cassproject.org/0.4/skos/Concept";
+            } else if (type.includes("skos")) {
+                type = "https://schema.cassproject.org/0.4/skos";
+            }
+            if (this.schemata[type] !== undefined || type.includes("EncryptedValue")) {
+                return null;
+            }
+            return this.loadSchema(type).catch(() => {});
         },
         // --- Mutations converted to actions ---
         setIsSavingProperty(value) {

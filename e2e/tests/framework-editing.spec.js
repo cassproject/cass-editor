@@ -284,6 +284,31 @@ test.describe('Framework viewing & editing', () => {
         await expect(itemCount(page)).toContainText('2 items');
     });
 
+    test('FW-03 the new competency\'s name box is focused and typing replaces the placeholder @P1', async ({ app, page, account }) => {
+        await app.login(account);
+        const fw = await app.seedFramework({ name: unique('FW-03 focus'), competencies: ['Existing'] });
+        await openFramework(app, page, fw);
+
+        await hierarchyButtons(page).getByText('Add', { exact: true }).click();
+        await hierarchyButtons(page).getByText('create new', { exact: true }).click();
+        await expect(editor(page)).toBeVisible({ timeout: CREATE_TIMEOUT });
+        const box = editor(page).locator('.lode__name textarea').first();
+        await expect(box).toBeFocused({ timeout: 10_000 });
+        await expect(box).toHaveValue('New Competency');
+
+        // No click and no clearing: the placeholder is selected, so typing replaces it.
+        const name = unique('FW-03 typed');
+        await page.keyboard.type(name);
+        await expect(box).toHaveValue(name);
+        await box.press('Tab');
+        await done(page);
+
+        await expect(page.locator('.lode__hierarchy').getByText(name).first()).toBeVisible();
+        await expect.poll(async () => (await competenciesOf(app, fw.id)).length).toBe(2);
+        const newId = (await competenciesOf(app, fw.id)).find((id) => id !== fw.competencies.Existing);
+        await expect.poll(async () => text((await app.fetchObject(newId))?.name)).toBe(name);
+    });
+
     test('FW-04 add a child competency @P1', async ({ app, page, account }) => {
         await app.login(account);
         const fw = await app.seedFramework({ name: unique('FW-04'), competencies: ['Parent', 'Sibling'] });

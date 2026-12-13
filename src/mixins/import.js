@@ -672,6 +672,8 @@ export default {
                                         data.splice(i, 1);
                                     }
                                 }
+                                // Offer only this file's columns, whatever an earlier file left behind.
+                                appStore.setCsvColumns([]);
                                 for (var i = 0; i < data[0].length; i++) {
                                     let column = {};
                                     column.name = data[0][i];
@@ -902,6 +904,7 @@ export default {
             useAppStore().setCsvRelationFile(relationFile);
             let me = this;
             CSVImport.analyzeFile(relationFile, function(data) {
+                useAppStore().setCsvRelationColumns([]);
                 for (var i = 0; i < data[0].length; i++) {
                     let column = {};
                     column.name = data[0][i];

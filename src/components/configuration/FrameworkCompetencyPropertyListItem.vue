@@ -46,6 +46,7 @@
                     <input
                         type="text"
                         class="input is-small"
+                        :list="headingSuggestionsId || null"
                         v-model="localHeading"
                         @change="changeHeading">
                 </div>
@@ -180,6 +181,11 @@ export default {
         },
         propertyIndex: {
             type: Number
+        },
+        // Id of a <datalist> whose options are suggested for the display category.
+        headingSuggestionsId: {
+            type: String,
+            default: ''
         }
     },
     data: function() {

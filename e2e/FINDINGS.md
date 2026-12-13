@@ -51,6 +51,7 @@ passed" — at which point remove the `test.fail()` line.
 | Remote CaSS import of a single framework or taxonomy ended on the list instead of showing its preview: shortening the list to the selection cleared the selection, so the next pass dropped the item being imported (IMP-07) | `ImportServer.vue` |
 | Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
 | Paste Text showed the internal status "parseText" while saving | `ImportTabs.vue` |
+| A type schema needed before the startup preload of the app's own copy finished was fetched from schema.cassproject.org directly (up to ~160 times per page), so rows rendered meanwhile stayed nameless offline (#979) | `stores/lode.js` `loadSchema`, used by `App.vue`, `Thing.vue`, `ThingEditing.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
 
@@ -70,7 +71,6 @@ passed" — at which point remove the `test.fail()` line.
 | CFG-01 | One configuration without `frameworkConfig["@id"]` crashes the Configurations page |
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
-| REG-02 | `Thing.vue`/`ThingEditing.vue` fetch a type schema from schema.cassproject.org directly (up to ~160 times per page) when the startup preload of the app's own copy has not finished; rows rendered meanwhile stay nameless offline |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).

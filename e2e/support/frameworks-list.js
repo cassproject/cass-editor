@@ -86,9 +86,9 @@ export async function namedRow(page, name) {
 
 /**
  * Waits until the editor's startup schema preload (App.vue) has processed the schemata list rows
- * need. Rows mounted before that stay nameless for good here: Thing.vue then fetches the schema from
- * the remote host, which fails offline and is not retried (FINDINGS REG-02). Call it before
- * anything that mounts the rows a test reads (a search, a filter).
+ * need. Rows mounted before that load the schema themselves (from the app's own copy since #979,
+ * REG-02) and show their names only once it has loaded. Call it before anything that mounts the
+ * rows a test reads (a search, a filter).
  */
 export async function waitForSchemata(page) {
     await expect.poll(() => page.evaluate(() => {

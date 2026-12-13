@@ -8,7 +8,7 @@
 //   each test logs in through the UI with app.login).
 // - console: everything the page logged; uncaught page errors fail the test automatically.
 // - schemas: https://schema.cassproject.org is answered from the editor's bundled copy, so no test
-//   depends on the internet (the editor still fetches it directly; see REG-02 in FINDINGS.md).
+//   depends on the internet (the editor should not request it; REG-02 checks that).
 //   Routes a test adds itself take precedence.
 import { test as base, expect } from '@playwright/test';
 import { App, randomId, unique } from './app.js';

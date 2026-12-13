@@ -141,3 +141,21 @@ export async function storedAlignments(page, frameworkId) {
 export const sortAlignments = (list) => list
     .map(({ source, target, relationType }) => ({ source, target, relationType }))
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+
+/**
+ * Makes a seeded framework private the way the Share modal does: the framework, its competencies
+ * and its relations are each re-saved as an EncryptedValue readable by their owners. Returns the
+ * ids of the framework's relations.
+ */
+export async function makeFrameworkPrivate(page, frameworkId) {
+    return await page.evaluate(async (frameworkId) => {
+        const f = await EcFramework.get(frameworkId);
+        const parts = [
+            ...await Promise.all((f.competency || []).map((id) => EcCompetency.get(id))),
+            ...await Promise.all((f.relation || []).map((id) => EcAlignment.get(id))),
+            f,
+        ];
+        await repo.multiput(await Promise.all(parts.map((o) => EcEncryptedValue.toEncryptedValue(o, false))));
+        return f.relation || [];
+    }, frameworkId);
+}
