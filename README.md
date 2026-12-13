@@ -191,6 +191,17 @@ The cass-editor can be populated with templates that set initial properties of n
 ## Only show frameworks that individual owns.
 Along with user credentials, the cass-editor can be configured to not show others' frameworks. This functionality can be enabled by the URL parameters `show=mine` or `ownedByMe=true`.
 
+## Initial sort order of the frameworks list.
+The frameworks list (and the competency search) is sorted alphabetically by default. The URL parameter `sortBy` selects a different initial sort, as if chosen under "Sort by" in the Filter and Sort panel:
+-  `sortBy=alphabetical` sorts by name (the default).
+-  `sortBy=lastEdited` sorts by last modified date, most recent first.
+-  `sortBy=dateCreated` sorts by created date, newest first. The competency search offers only alphabetical and last modified, so it stays alphabetical.
+
+Any other value is ignored and the default sort is used. Users can still change the sort afterwards.
+
+    ex:
+    https://cassproject.github.io/cass-editor/?sortBy=lastEdited
+
 ## Only show concept schemes that individual owns.
 When linking a concept to a competency, the cass-editor can be configured to not show others' concept schemes. This functionality can be enabled by the URL parameter `conceptShow=mine`.
 

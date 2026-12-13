@@ -49,6 +49,7 @@ passed" — at which point remove the `test.fail()` line.
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
 | AUTH-05: the copy/cut/paste/clipboard toolbar showed on frameworks the user cannot edit (#671 hides the whole editing toolbar from them) | `Hierarchy.vue` |
+| A type schema needed before the startup preload of the app's own copy finished was fetched from schema.cassproject.org directly (up to ~160 times per page), so rows rendered meanwhile stayed nameless offline (#979) | `stores/lode.js` `loadSchema`, used by `App.vue`, `Thing.vue`, `ThingEditing.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
 
@@ -68,7 +69,6 @@ passed" — at which point remove the `test.fail()` line.
 | CFG-01 | One configuration without `frameworkConfig["@id"]` crashes the Configurations page |
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
-| REG-02 | `Thing.vue`/`ThingEditing.vue` fetch a type schema from schema.cassproject.org directly (up to ~160 times per page) when the startup preload of the app's own copy has not finished; rows rendered meanwhile stay nameless offline |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).
@@ -81,6 +81,6 @@ pass unencoded base64 values that contain a literal `+`.
 - [cassproject/cass-npm#542](https://github.com/cassproject/cass-npm/issues/542) — `CTDLASNCSVImport` fails on a CSV ending with a newline. The editor removes empty rows before importing (#1428), so IMP-05 passes regardless.
 - [cassproject/cass-npm#543](https://github.com/cassproject/cass-npm/issues/543) — `CSVExport.exportFramework` throws for a framework without relations (known-bug test in EXP-01).
 - [cassproject/cass-npm#541](https://github.com/cassproject/cass-npm/issues/541) — `EcRepository.multiget` refetches every id when caching is off.
-- [cassproject/CASS#644](https://github.com/cassproject/CASS/issues/644) — configurations with custom properties vanish from search (index at its 1000-field limit; known-bug test in CFG-04). Likely the same cause: a `multiput` of such a configuration returns `[]` and stores nothing.
+- [cassproject/CASS#644](https://github.com/cassproject/CASS/issues/644) — configurations with custom properties vanish from search (index at its 1000-field limit). Fixed in CaSS 1.7.18 by [cassproject/CASS#754](https://github.com/cassproject/CASS/pull/754). CFG-04 expects the failure only from servers older than 1.7.18 (`cassAtLeast` in `support/env.js`), so the suite passes against both the latest release and a 1.7.18+ release candidate. Likely the same cause: a `multiput` of such a configuration returns `[]` and stores nothing.
 - [cassproject/CASS#645](https://github.com/cassproject/CASS/issues/645) — multiPut stalls for an object sharing type and guid with an existing one under another host.
 - [cassproject/CASS#646](https://github.com/cassproject/CASS/issues/646) — list searches failed with "Fielddata is disabled" on a fresh index. Fixed in the editor: the list sorts use `unmapped_type: "keyword"` instead of `"text"`, and the taxonomy and crosswalk tests no longer filter the error out.

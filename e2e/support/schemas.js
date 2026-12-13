@@ -18,7 +18,7 @@ async function fulfillFromDisk(route, relativePath) {
 
 /**
  * Answers schema.cassproject.org documents from the editor's bundled copy (public/), both:
- * - https://schema.cassproject.org/..., which the editor still fetches remotely (REG-02 known bug),
+ * - https://schema.cassproject.org/..., which the editor should not request (REG-02 checks that),
  *   so no test depends on the internet; and
  * - the dev server's own /schema.cassproject.org/... copy (JSON-LD contexts, stores/lode.js), which a
  *   busy dev server could leave pending long enough that a framework never renders.

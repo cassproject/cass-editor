@@ -7,7 +7,7 @@ const nodeRow = (page, id) => page.locator(`li[id="${id}"] > .lode__hierarchy-it
 const editor = (page) => page.locator('.lode__thing-editing.is-active');
 const dialog = (page, title) => page.locator('.cass-editor___modal.is-active').filter({ has: page.locator('.modal-card-title', { hasText: title }) });
 const propertyField = (scope, label) => scope.locator('.lode__Property').filter({
-    has: scope.page().locator('label', { hasText: new RegExp(`^\\s*${label.replace(/[()]/g, '\\$&')}\\*?\\s*$`) }),
+    has: scope.page().locator('label', { hasText: new RegExp(`^\\s*${label.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}\\*?\\s*$`) }),
 });
 
 /** A resource owned by the logged-in user, aligned to competencyId with alignmentType. Returns its id. */

@@ -1,5 +1,12 @@
 <template>
     <div class="">
+        <!-- display categories already used in this configuration, suggested by every display category input -->
+        <datalist id="configuration-display-categories">
+            <option
+                v-for="category in displayCategories"
+                :key="category"
+                :value="category" />
+        </datalist>
         <!-- busy modal-->
         <modal-template
             size="small"
@@ -669,6 +676,7 @@
                         <input
                             class="input"
                             type="text"
+                            list="configuration-display-categories"
                             v-model="customPropertyHeading">
                     </div>
                 </div>
@@ -1463,6 +1471,7 @@
                             <tbody>
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="id"
                                     :label="config.fwkIdLabel"
                                     :description="config.fwkIdDescription"
@@ -1477,6 +1486,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="name"
                                     :label="config.fwkNameLabel"
                                     :description="config.fwkNameDescription"
@@ -1491,6 +1501,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="description"
                                     :label="config.fwkDescLabel"
                                     :description="config.fwkDescDescription"
@@ -1505,6 +1516,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="classification"
                                     :label="config.fwkClassLabel"
                                     :description="config.fwkClassDescription"
@@ -1519,6 +1531,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="markings"
                                     :label="config.fwkMarkingsLabel"
                                     :description="config.fwkMarkingsDescription"
@@ -1535,6 +1548,7 @@
                                     v-for="(prop,idx) in config.fwkCustomProperties"
                                     :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
                                     propertyParent="framework"
+                                    headingSuggestionsId="configuration-display-categories"
                                     :property="prop.propertyName"
                                     :label="prop.label"
                                     :description="prop.description"
@@ -1603,6 +1617,7 @@
                             <tbody>
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="id"
                                     :label="config.compIdLabel"
                                     :description="config.compIdDescription"
@@ -1617,6 +1632,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="name"
                                     :label="config.compNameLabel"
                                     :description="config.compNameDescription"
@@ -1631,6 +1647,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="description"
                                     :label="config.compDescLabel"
                                     :description="config.compDescDescription"
@@ -1645,6 +1662,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="type"
                                     :label="config.compTypeLabel"
                                     :description="config.compTypeDescription"
@@ -1659,6 +1677,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="classification"
                                     :label="config.compClassLabel"
                                     :description="config.compClassDescription"
@@ -1673,6 +1692,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="markings"
                                     :label="config.compMarkingsLabel"
                                     :description="config.compMarkingsDescription"
@@ -1689,6 +1709,7 @@
                                     v-for="(prop,idx) in config.compCustomProperties"
                                     :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
                                     propertyParent="competency"
+                                    headingSuggestionsId="configuration-display-categories"
                                     :property="prop.propertyName"
                                     :label="prop.label"
                                     :description="prop.description"
@@ -1914,6 +1935,7 @@
                                         <input
                                             class="input "
                                             type="text"
+                                            list="configuration-display-categories"
                                             v-model="config.levelHeading">
                                     </div>
                                 </div>
@@ -2075,6 +2097,7 @@
                                         <input
                                             class="input "
                                             type="text"
+                                            list="configuration-display-categories"
                                             v-model="config.relationshipsHeading">
                                     </div>
                                 </div>
@@ -2346,6 +2369,7 @@
                             <tbody>
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="id"
                                     :label="config.taxonomyIdLabel"
                                     :description="config.taxonomyIdDescription"
@@ -2360,6 +2384,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="name"
                                     :label="config.taxonomyNameLabel"
                                     :description="config.taxonomyNameDescription"
@@ -2374,6 +2399,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="description"
                                     :label="config.taxonomyDescLabel"
                                     :description="config.taxonomyDescDescription"
@@ -2388,6 +2414,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="creator"
                                     :label="config.taxonomyCreatorLabel"
                                     :description="config.taxonomyCreatorDescription"
@@ -2402,6 +2429,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="publisher"
                                     :label="config.taxonomyPublisherLabel"
                                     :description="config.taxonomyPublisherDescription"
@@ -2416,6 +2444,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="publisherName"
                                     :label="config.taxonomyPubNameLabel"
                                     :description="config.taxonomyPubNameDescription"
@@ -2430,6 +2459,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="language"
                                     :label="config.taxonomyLangLabel"
                                     :description="config.taxonomyLangDescription"
@@ -2444,6 +2474,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="source"
                                     :label="config.taxonomySourceLabel"
                                     :description="config.taxonomySourceDescription"
@@ -2460,6 +2491,7 @@
                                     v-for="(prop,idx) in config.taxonomyCustomProperties"
                                     :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
                                     propertyParent="taxonomy"
+                                    headingSuggestionsId="configuration-display-categories"
                                     :property="prop.propertyName"
                                     :label="prop.label"
                                     :description="prop.description"
@@ -2526,6 +2558,7 @@
                             <tbody>
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="id"
                                     :label="config.taxonIdLabel"
                                     :description="config.taxonIdDescription"
@@ -2540,6 +2573,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="prefLabel"
                                     :label="config.taxonNameLabel"
                                     :description="config.taxonNameDescription"
@@ -2554,6 +2588,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="definition"
                                     :label="config.taxonDescLabel"
                                     :description="config.taxonDescDescription"
@@ -2568,6 +2603,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="notation"
                                     :label="config.taxonNotationLabel"
                                     :description="config.taxonNotationDescription"
@@ -2582,6 +2618,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="altLabel"
                                     :label="config.taxonAltLabelLabel"
                                     :description="config.taxonAltLabelDescription"
@@ -2596,6 +2633,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="hiddenLabel"
                                     :label="config.taxonHiddenLabelLabel"
                                     :description="config.taxonHiddenLabelDescription"
@@ -2610,6 +2648,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="note"
                                     :label="config.taxonNoteLabel"
                                     :description="config.taxonNoteDescription"
@@ -2624,6 +2663,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="broader"
                                     :label="config.taxonBroaderLabel"
                                     :description="config.taxonBroaderDescription"
@@ -2638,6 +2678,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="narrower"
                                     :label="config.taxonNarrowerLabel"
                                     :description="config.taxonNarrowerDescription"
@@ -2652,6 +2693,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="broadMatch"
                                     :label="config.taxonBroadMatchLabel"
                                     :description="config.taxonBroadMatchDescription"
@@ -2666,6 +2708,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="closeMatch"
                                     :label="config.taxonCloseMatchLabel"
                                     :description="config.taxonCloseMatchDescription"
@@ -2680,6 +2723,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="exactMatch"
                                     :label="config.taxonExactMatchLabel"
                                     :description="config.taxonExactMatchDescription"
@@ -2694,6 +2738,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="narrowMatch"
                                     :label="config.taxonNarrowMatchLabel"
                                     :description="config.taxonNarrowMatchDescription"
@@ -2708,6 +2753,7 @@
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     property="related"
                                     :label="config.taxonRelatedLabel"
                                     :description="config.taxonRelatedDescription"
@@ -2724,6 +2770,7 @@
                                     v-for="(prop,idx) in config.taxonCustomProperties"
                                     :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
                                     propertyParent="taxon"
+                                    headingSuggestionsId="configuration-display-categories"
                                     :property="prop.propertyName"
                                     :label="prop.label"
                                     :description="prop.description"
@@ -4350,6 +4397,20 @@ export default {
             set(val) {
                 useConfigurationStore().setAvailableTypes(val);
             }
+        },
+        // The distinct non-empty display categories ("headings") of all of this configuration's
+        // properties: the built-in ones (config.*Heading, including levels and relationships) and
+        // the custom ones (config.*CustomProperties[].heading).
+        displayCategories() {
+            const categories = new Set();
+            const add = (heading) => {
+                if (typeof heading === 'string' && heading.trim() !== '') categories.add(heading.trim());
+            };
+            for (const [key, value] of Object.entries(this.config || {})) {
+                if (key.endsWith('Heading')) add(value);
+                else if (key.endsWith('CustomProperties') && Array.isArray(value)) value.forEach((prop) => add(prop && prop.heading));
+            }
+            return [...categories].sort((a, b) => a.localeCompare(b));
         },
         isSetInstanceDisabled() {
             if (!this.defaultConfigId) { // if there is no default instance set

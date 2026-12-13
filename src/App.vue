@@ -132,6 +132,12 @@ export default {
                 if (this.queryParams.ownedByMe === "true" || this.queryParams.show === "mine") {
                     useFeaturesEnabledStore().setOwnedByMe(true);
                 }
+                // Initial sort of the frameworks list and search, e.g. sortBy=lastEdited. Values are the ids of the
+                // "Sort by" options in FilterAndSort.vue; any other value keeps the default (alphabetical).
+                const sortOptions = {alphabetical: 'alphabetical', dateCreated: 'created date', lastEdited: 'last modified'};
+                if (Object.prototype.hasOwnProperty.call(sortOptions, this.queryParams.sortBy)) {
+                    useAppStore().setSortResults({id: this.queryParams.sortBy, label: sortOptions[this.queryParams.sortBy]});
+                }
             }
             var r = new EcRepository();
             r.selectedServer = server;
@@ -313,30 +319,9 @@ export default {
                 "https://schema.cassproject.org/0.4/skos/ConceptScheme", "https://schema.cassproject.org/0.4/skos/Concept", "https://schema.cassproject.org/0.4/skos", "https://schema.cassproject.org/0.4/Framework", "https://schema.cassproject.org/0.4/Competency", "https://schema.cassproject.org/0.4/skos/Concept/", "https://schema.cassproject.org/0.4/Competency/"
             ];
             const lodeStore = useLodeStore();
-            const schemaPromises = types
-                .filter(type => lodeStore.schemata[type] === undefined && type.indexOf("EncryptedValue") === -1)
-                .map(type => {
-                    let index = type.indexOf('schema.cassproject.org');
-                    let url = type;
-                    if (index !== -1) {
-                        url = url.substring(index);
-                        url = window.location.origin + window.location.pathname + url + "/index.json-ld";
-                    }
-                    return fetch(url, {headers: {"Accept": "application/json"}})
-                        .then(resp => resp.ok ? resp.json() : null)
-                        .then(async(context) => {
-                            if (!context) return;
-                            lodeStore.setRawSchemata({id: type, obj: context});
-                            try {
-                                let expanded = await jsonld.expand(context);
-                                lodeStore.processSchemata({id: type, obj: expanded});
-                            } catch (err) {
-                                appError(err);
-                            }
-                        })
-                        .catch(() => {});
-                });
-            Promise.all(schemaPromises);
+            for (const type of types) {
+                lodeStore.loadSchema(type).catch(() => {});
+            }
             EcRemote.getExpectingString(window.repo.selectedServer, "badge/pk", (badgePk) => {
                 useEditorStore().setBadgePk(EcPk.fromPem(badgePk));
             }, appError);

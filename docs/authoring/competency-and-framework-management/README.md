@@ -36,6 +36,8 @@ Fields for frameworks, competencies, and directories that are of the type ***Tex
 
 *(Advanced)* The configuration settings of ```ceasnDataFields=true``` or ```tlaProfile=true``` override browser default or instance default configurations when listing available fields to filter on.
 
+*(Advanced)* The URL parameter ```sortBy``` selects the initial sort: ```sortBy=alphabetical``` (the default), ```sortBy=lastEdited``` or ```sortBy=dateCreated```. Any other value is ignored.
+
 ## Opening a Framework
 
 Double-click on a framework to open the framework.
