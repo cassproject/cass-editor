@@ -5,7 +5,7 @@ import { publicKeyOf } from '../support/assertions.js';
 import { fetchStored, openSeededFramework, openShareModal, shareWith, userRow, waitForRoles } from '../support/sharing.js';
 
 // Controls that only appear on a framework the user may edit (as in auth.spec.js).
-const addButton = (page) => page.getByText(/^\s*add\s*$/i);
+const addButton = (page) => page.getByText(/^\s*add new\s*$/i);
 const editIcon = (page) => page.locator('.fa-edit');
 
 /** Seeds and opens a framework owned by the logged-in user. */

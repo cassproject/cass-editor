@@ -9,7 +9,7 @@ import { seedConceptScheme } from '../support/taxonomies.js';
 // First render of a framework (hierarchy) can take long on a busy machine.
 const LOAD = { timeout: 60_000 };
 const EDITOR_ORIGIN = `http://localhost:${process.env.E2E_EDITOR_PORT || '5179'}`;
-const addButton = (page) => page.locator('.lode__hierarchy .hierarchy-buttons').getByText(/^\s*add\s*$/i);
+const addButton = (page) => page.locator('.lode__hierarchy .hierarchy-buttons').getByText(/^\s*add new\s*$/i);
 const editButtons = (page) => page.locator('.edit-button');
 const checkboxes = (page) => page.locator('.lode__hierarchy input.is-checkradio');
 const dragHandles = (page) => page.locator('.lode__hierarchy .handle-button');
@@ -194,7 +194,7 @@ test.describe('URL-03 select=true picker mode @P2', () => {
 
         await expect(frame.getByText('Leave me').first()).toBeVisible(LOAD);
         await expect(frame.locator(`input[id="${fw.competencies['Leave me']}checkbox"]`)).toHaveCount(1);
-        await expect(frame.locator('.lode__hierarchy .hierarchy-buttons').getByText(/^\s*add\s*$/i)).toHaveCount(0);
+        await expect(frame.locator('.lode__hierarchy .hierarchy-buttons').getByText(/^\s*add new\s*$/i)).toHaveCount(0);
 
         await frame.locator(`label[for="${fw.competencies['Leave me']}checkbox"]`).click();
         await expect(frame.locator(`input[id="${fw.competencies['Leave me']}checkbox"]`)).toBeChecked();

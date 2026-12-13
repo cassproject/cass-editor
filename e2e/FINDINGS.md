@@ -48,12 +48,12 @@ passed" — at which point remove the `test.fail()` line.
 | The configuration list showed only the first page (~50) | `mixins/configuration.js` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
+| AUTH-05: the copy/cut/paste/clipboard toolbar showed on frameworks the user cannot edit (#671 hides the whole editing toolbar from them) | `Hierarchy.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
 
 | Case | Bug |
 |---|---|
-| AUTH-05 | Copy/cut/paste/clipboard toolbar shown on frameworks the user cannot edit |
 | SRCH-01 | In-framework search was removed in 2020 (commit 09abde0ad) and is to come back |
 | SHARE-01 | After a deep link or reload, a reader of a private framework lands on the list; under load the owner sometimes gets no edit controls (not reproduced on demand). Pages now wait for the saved login (which fixed DND-03's title drop), so this may be fixed too |
 | FWL-03 | "Show only mine" never renders in a directory |

@@ -58,11 +58,11 @@ When you click on the ***Create New*** button to create a new competency framewo
 
 ## Adding Competencies
 
-To add competencies to your framework, click the ***add competency*** button below the framework details.
+To add competencies to your framework, click the ***add new*** button below the framework details. To add competencies that already exist in another framework, click ***search to add***.
 
 ![CAT Competency Framework Management - Add Competencies](~@img/add-competencies.png)
 
-You can construct a hierarchy of competencies by checking the box to the left of a competency. The ***add competency*** button text will change to ***add child***, which you can click to place a competency underneath the one you’ve checked.
+You can construct a hierarchy of competencies by checking the box to the left of a competency and clicking ***add child***, which places a new competency underneath the one you’ve checked. The toolbar's buttons always stay in the same place: ***add child***, ***delete***, and the copy, cut and paste buttons are disabled until you check a competency, and ***edit multiple*** until you check two or more.
 
 ![CAT Competency Framework Management - Add Children to Competencies](~@img/add-children-competencies.png)
 
