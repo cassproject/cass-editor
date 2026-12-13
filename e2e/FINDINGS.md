@@ -70,12 +70,17 @@ passed" — at which point remove the `test.fail()` line.
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
 | REG-02 | `Thing.vue`/`ThingEditing.vue` fetch a type schema from schema.cassproject.org directly (up to ~160 times per page) when the startup preload of the app's own copy has not finished; rows rendered meanwhile stay nameless offline |
+| REG-05 | `src/main.js` caps fetches in flight at 10, but wraps `globalThis.fetch` after `import 'cassproject'`, whose `EcRemote` has already kept the original `fetch`: no CaSS request is capped. Opening a 300-competency framework sends its 270 relation requests at once (#771) |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).
 
 Not fixed on purpose: query values keep `+` instead of a space (`main.js`), because embedding hosts may
 pass unencoded base64 values that contain a literal `+`.
+
+Harmless: the "Owner name" search joins its people's and groups' `\*owner` clauses without `OR`
+(`List.vue`, `DirectoryList.vue` `buildSearch`); CaSS's `query_string` defaults to OR, so a term matching
+both a person and a group still finds both (GRP-04).
 
 ## cassproject library and CaSS server (filed)
 

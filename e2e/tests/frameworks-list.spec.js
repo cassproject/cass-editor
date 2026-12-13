@@ -90,6 +90,23 @@ test.describe('Frameworks list', () => {
         expect(problems(console)).toEqual([]);
     });
 
+    // cass-editor#629: "sinek" found nothing while "sinek's" found the framework, because the search
+    // matched whole words only. The editor now searches for "<term>*".
+    test('FWL-02 a word finds names where it is followed by a possessive \'s, in any case @P1', async ({ app, page, account, console }) => {
+        await app.login(account);
+        const t = token('fwlposs');
+        const fw = await seedFramework(page, { name: `FWL-02 Start with why by Sinek${t}'s team` });
+        await app.waitIndexed(`@id:"${fw.id}"`);
+
+        await app.open('/frameworks');
+        await expect(listRows(page).first()).toBeVisible();
+
+        await search(page, `sinek${t}`);
+        await expect(row(page, fw.name)).toBeVisible();
+        await expect(listRows(page)).toHaveCount(1);
+        expect(problems(console)).toEqual([]);
+    });
+
     test.describe('FWL-03 filters and sort', () => {
         test('FWL-03 owned-by-me and not-owned-by-me quick filters @P1', async ({ app, page, account, console }) => {
             await app.login(account);
