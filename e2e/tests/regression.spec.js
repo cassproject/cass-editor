@@ -204,9 +204,9 @@ async function browseOffline(app, page, account) {
         remote.push(route.request().url());
         return route.abort('internetdisconnected');
     });
-    // The editor only goes remote for a schema its startup preload (from the app's own copy) has not
-    // loaded yet, so the app's copy is slowed down as on a slow network. route.fallback() then serves
-    // it from disk (the schemas fixture).
+    // Rows that mount before the startup preload (from the app's own copy) has finished load their type
+    // schema themselves, which used to go to the remote host (#979), so the app's copy is slowed down as
+    // on a slow network. route.fallback() then serves it from disk (the schemas fixture).
     await page.route(`${EDITOR_ORIGIN}/schema.cassproject.org/**`, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 3_000));
         await route.fallback();
@@ -230,12 +230,11 @@ async function browseOffline(app, page, account) {
 test('REG-02 schema.cassproject.org contexts load from the app origin, names render offline @P0', async ({ app, page, account }) => {
     const { remote, local } = await browseOffline(app, page, account);
     expect(local.some((u) => u.includes('/schema.cassproject.org/0.4/'))).toBe(true);
-    // Remote schema requests: see the known-bug test below.
+    // Remote schema requests: see the test below.
     test.info().annotations.push({ type: 'remote schema requests', description: `${remote.length}: ${[...new Set(remote)].join(', ')}` });
 });
 
-test('REG-02 nothing is requested from https://schema.cassproject.org (known bug: loadSchema fetches the remote host) @P0', async ({ app, page, account }) => {
-    test.fail(true, 'Thing.vue/ThingEditing.vue loadSchema fetch a missing type schema straight from https://schema.cassproject.org, up to ~160 times per page; see e2e/FINDINGS.md');
+test('REG-02 nothing is requested from https://schema.cassproject.org @P0', async ({ app, page, account }) => {
     const { remote } = await browseOffline(app, page, account);
     expect([...new Set(remote)], 'requests to https://schema.cassproject.org').toEqual([]);
 });

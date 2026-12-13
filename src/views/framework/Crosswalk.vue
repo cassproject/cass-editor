@@ -484,11 +484,15 @@ export default {
                 this.steps[3].complete = true;
             }
         },
-        sortResults: function() {
-            if (this.sortResults.id === "lastEdited") {
-                this.sortBy = "schema:dateModified";
-            } else {
-                this.sortBy = "name.keyword";
+        sortResults: {
+            // Immediate, so the list matches the search bar, which starts from the stored sort.
+            immediate: true,
+            handler: function() {
+                if (this.sortResults.id === "lastEdited") {
+                    this.sortBy = "schema:dateModified";
+                } else {
+                    this.sortBy = "name.keyword";
+                }
             }
         },
         filteredQuickFilters: function() {
@@ -856,10 +860,10 @@ export default {
             crosswalkStore.setRelevantExistingAlignmentsMap(relAlignmentMap);
             crosswalkStore.populateAlignedCompetenciesList();
         },
-        handleBuildFrameworkTargetRelationshipsSuccess(ecrlda) {
+        async handleBuildFrameworkTargetRelationshipsSuccess(ecrlda) {
             appLog("Building framework target relationship list...");
             const crosswalkStore = useCrosswalkStore();
-            crosswalkStore.setFrameworkTargetRelationships(this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
+            crosswalkStore.setFrameworkTargetRelationships(await this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
             this.buildRelevantAlignmentsMap();
             crosswalkStore.setStep(2);
         },
@@ -875,10 +879,10 @@ export default {
                 );
             } else this.handleBuildFrameworkTargetRelationshipsSuccess([]);
         },
-        handleBuildFrameworkSourceRelationshipsSuccess(ecrlda) {
+        async handleBuildFrameworkSourceRelationshipsSuccess(ecrlda) {
             appLog("Building framework source relationship list...");
             const crosswalkStore = useCrosswalkStore();
-            crosswalkStore.setFrameworkSourceRelationships(this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
+            crosswalkStore.setFrameworkSourceRelationships(await this.buildEcAlignmentsFromRemoteLinkedData(ecrlda));
             this.buildRelevantAlignmentsMap();
             if (this.frameworkTarget) crosswalkStore.setStep(2);
             else crosswalkStore.setStep(1);

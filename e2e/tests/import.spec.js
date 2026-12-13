@@ -616,4 +616,26 @@ test.describe('IMP-08 cancel / import again @P2', () => {
         }
         await expect(page.locator('.csv-input input').first()).toHaveValue('second');
     });
+
+    test('IMP-08 returning to Import resets the column mapping (#1344) @P2', async ({ app, page, account }, testInfo) => {
+        const first = writeFixture(testInfo, 'first.csv', fromTemplate('competencies.csv', { prefix: 'First', code: `e2e-${newUuid()}` }));
+        const second = writeFixture(testInfo, 'second.csv', fromTemplate('other-columns.csv', { prefix: 'Second' }));
+        await openImport(app, page, account, 'File Import');
+        await uploadFile(page, first);
+        await expect(page.locator('#import-status')).toContainText('3 Competencies Detected.');
+
+        // Leave the import page without cancelling, then come back to it.
+        await app.go('/frameworks');
+        await expect(page.locator('#import')).toHaveCount(0);
+        await app.go('/import');
+        await chooseTab(page, 'File Import');
+        await expect(page.locator('.csv-input')).toHaveCount(0);
+
+        await uploadFile(page, second);
+        await expect(page.locator('#import-status')).toContainText('1 Competencies Detected.');
+        for (const label of ['Select the Name column', 'Select the Description column', 'Select the ID column']) {
+            const options = page.locator('.csv-input .field', { hasText: label }).locator('select option');
+            await expect(options, label).toHaveText([/^\s*N\/A\s*$/, /^\s*Ability\s*$/, /^\s*Notes\s*$/]);
+        }
+    });
 });
