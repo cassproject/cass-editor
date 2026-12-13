@@ -162,13 +162,33 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. On an owned framework, look at the toolbar above the hierarchy with nothing
    checked, then check one competency, then a second, then copy one.
 2. Open a framework you cannot edit.
-- **Expected:** "add new", "search to add", "add child", "edit multiple",
-  "delete", copy, cut, paste and clear clipboard are always shown in the same
-  places; each is disabled when it does not apply ("add child", "delete",
-  copy and cut need exactly one competency checked, "edit multiple" two or
-  more, paste a clipboard item and another competency checked). "add new" and
+- **Expected:** "add new", "search to add", "add from text", "add child",
+  "edit multiple", "delete", copy, cut, paste and clear clipboard are always
+  shown in the same places; each is disabled when it does not apply ("add
+  child", "delete", copy and cut need exactly one competency checked, "add
+  from text" at most one, "edit multiple" two or more, paste a clipboard item
+  and another competency checked). "add new" and
   "search to add" work in one click. On a framework you cannot edit none of
   them are shown.
+
+### FW-13 — Add competencies from text (P1)
+1. On an owned framework with nothing checked, click "add from text", paste
+   three lines with the second indented by a space (or tab), and click "add".
+2. Check one competency, click "add from text" again, paste lines the same way
+   and add them.
+3. Open a framework you cannot edit.
+- **Expected:** The box says where the competencies will go (the top level of
+  the framework, or under the checked competency) and, as you type, how many
+  competencies and relations will be added (the Paste Text import's rules:
+  one competency per line, an indented line goes under the line above it,
+  blank lines are ignored). "add" stays disabled until there is a line. After
+  adding, the lines show in the hierarchy with that nesting: at the top level
+  after the existing competencies, or under the checked competency. CaSS has
+  the new competencies (named without the indentation, owned by you and the
+  framework's owners) in the framework's competency list and their "narrows"
+  relations (including each top-level line's relation to the checked
+  competency) in its relation list; the nesting survives a reload. On a
+  framework you cannot edit there is no "add from text".
 
 ---
 
