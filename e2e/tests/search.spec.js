@@ -18,10 +18,9 @@ async function openFramework(app, page, fw, firstCompetency) {
     await expect(frameworkView(page).getByText(firstCompetency)).toBeVisible({ timeout: SLOW });
 }
 
-/** add -> search: opens the competency search modal and searches it for term. */
+/** "search to add": opens the competency search modal and searches it for term. */
 async function searchFromAdd(page, term) {
-    await hierarchyButton(page, 'add').click();
-    await hierarchyButton(page, 'search').click();
+    await hierarchyButton(page, 'search to add').click();
     const modal = searchModal(page);
     await expect(modal).toBeVisible({ timeout: SLOW });
     await expect(modal.locator('.modal-card-head').first()).toContainText('Search for Competency');

@@ -100,125 +100,127 @@
                         </button>
                     </div>
                 </div>
-                <!-- MULTI EDIT BUTTONS -->
+                <!-- EDITING TOOLBAR: every button keeps its place and is disabled when it does not apply (#671).
+                     Shown only to users who can edit this framework. -->
                 <div
                     class="column is-narrow"
-                    v-if="view !== 'crosswalk' && view !== 'competencySearch'">
+                    v-if="canEdit && view !== 'crosswalk' && view !== 'competencySearch'">
                     <div
                         class="buttons">
-                        <div
-                            v-if="multipleSelected && view !== 'import' && canEdit"
-                            @click="$emit('edit-multiple-event')"
-                            class="button is-outlined is-primary">
-                            <span class="icon">
-                                <i class="fa fa-cog" />
-                            </span>
-                            <span>
-                                Edit multiple
-                            </span>
-                        </div>
-                        <!-- if multiple are selected allow for edit multiple -->
-                        <div
-                            @click="addingNode = true;"
-                            v-if="!addingNode && canEdit && !multipleSelected"
-                            class="button is-outlined is-primary">
-                            <span class="icon">
-                                <i class="fa fa-plus-circle" />
-                            </span>
-                            <span>
-                                {{ addCompetencyOrChildText }}
-                            </span>
-                        </div>
-                        <!-- delete item -->
-                        <div
-                            v-if="!addingNode && canEdit && !multipleSelected && canCopyOrCut"
-                            @click="deleteSelected"
-                            class="button is-outlined is-danger">
-                            <span class="icon">
-                                <i class="fa fa-plus-circle" />
-                            </span>
-                            <span>
-                                delete item
-                            </span>
-                        </div>
-                        <div
-                            v-if="addingNode"
-                            @click="addingNode = false;"
-                            class="button is-outlined is-dark ">
-                            <span class="icon">
-                                <i class="fa fa-times" />
-                            </span>
-                            <span>cancel</span>
-                        </div>
-                        <div
-                            v-if="addingNode"
-                            @click="onClickCreateNew"
-                            :class="{'is-loading': loading}"
-                            class="button is-outlined is-primary ">
+                        <button
+                            type="button"
+                            title="Add a new competency at the top level"
+                            :disabled="loading"
+                            :class="{'is-loading': loading && addingTo === container.shortId()}"
+                            class="button is-outlined is-primary"
+                            @click="onClickCreateNew(container.shortId())">
                             <span class="icon">
                                 <i class="fa fa-plus" />
                             </span>
                             <span>
-                                create new
+                                add new
                             </span>
-                        </div>
-                        <div
-                            v-if="addingNode"
-                            @click="clickToSearch"
-                            class="button is-outlined is-primary ">
+                        </button>
+                        <button
+                            type="button"
+                            :title="canCopyOrCut ? 'Search for competencies to add under the selected competency' : 'Search for competencies to add'"
+                            class="button is-outlined is-primary"
+                            @click="clickToSearch">
                             <span class="icon">
                                 <i class="fa fa-search" />
                             </span>
-                            <span>search</span>
-                        </div>
-                        <button
-                            type="button"
-                            v-if="(view === 'framework' || view === 'concept') && hierarchyEnabled"
-                            :disabled="!canCopyOrCut"
-                            title="Copy competency"
-                            :class="canCopyOrCut ? 'is-primary' : 'is-disabled'"
-                            class="button is-outlined"
-                            @click="copyClick">
-                            <span class="icon">
-                                <i class="fa fa-copy" />
-                            </span>
+                            <span>search to add</span>
                         </button>
-                        <button
-                            type="button"
-                            v-if="(view === 'framework' || view === 'concept') && hierarchyEnabled"
-                            title="Cut competency"
-                            :disabled="!canCopyOrCut"
-                            class="button is-outlined"
-                            :class="canCopyOrCut ? 'is-primary' : 'is-disabled'"
-                            @click="cutClick">
-                            <span class="icon">
-                                <i class="fas handle fa-cut" />
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            v-if="(view === 'framework' || view === 'concept') && hierarchyEnabled"
-                            :disabled="!canPaste"
-                            class="button is-outlined "
-                            @click="pasteClick"
-                            :class="canPaste ? 'is-primary' : 'is-disabled'"
-                            title="Paste competency">
-                            <span class="icon">
-                                <i class="fa fa-paste" />
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            v-if="(view === 'framework' || view === 'concept') && hierarchyEnabled"
-                            :disabled="!clipboardContainsItem"
-                            class="button is-outlined "
-                            @click="clearClipboard"
-                            :class="clipboardContainsItem? 'is-danger' : 'is-disabled'"
-                            title="Clear clipboard">
-                            <span class="icon">
-                                <i class="fas fa-clipboard" />
-                            </span>
-                        </button>
+                        <template v-if="canSelect">
+                            <button
+                                type="button"
+                                title="Add a new competency under the selected competency"
+                                :disabled="!canCopyOrCut || loading"
+                                :class="[canCopyOrCut ? 'is-primary' : 'is-disabled', {'is-loading': loading && addingTo !== container.shortId()}]"
+                                class="button is-outlined"
+                                @click="onClickCreateNew(selectedArray[0])">
+                                <span class="icon">
+                                    <i class="fa fa-plus-circle" />
+                                </span>
+                                <span>
+                                    add child
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                title="Edit the selected competencies together"
+                                :disabled="!multipleSelected"
+                                :class="multipleSelected ? 'is-primary' : 'is-disabled'"
+                                class="button is-outlined"
+                                @click="$emit('edit-multiple-event')">
+                                <span class="icon">
+                                    <i class="fa fa-cog" />
+                                </span>
+                                <span>
+                                    Edit multiple
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                title="Delete the selected competency"
+                                :disabled="!canCopyOrCut"
+                                :class="canCopyOrCut ? 'is-danger' : 'is-disabled'"
+                                class="button is-outlined"
+                                @click="deleteSelected">
+                                <span class="icon">
+                                    <i class="fa fa-trash" />
+                                </span>
+                                <span>
+                                    delete
+                                </span>
+                            </button>
+                        </template>
+                        <template v-if="(view === 'framework' || view === 'concept') && hierarchyEnabled">
+                            <button
+                                type="button"
+                                :disabled="!canCopyOrCut"
+                                title="Copy competency"
+                                :class="canCopyOrCut ? 'is-primary' : 'is-disabled'"
+                                class="button is-outlined"
+                                @click="copyClick">
+                                <span class="icon">
+                                    <i class="fa fa-copy" />
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                title="Cut competency"
+                                :disabled="!canCopyOrCut"
+                                class="button is-outlined"
+                                :class="canCopyOrCut ? 'is-primary' : 'is-disabled'"
+                                @click="cutClick">
+                                <span class="icon">
+                                    <i class="fas handle fa-cut" />
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="!canPaste"
+                                class="button is-outlined "
+                                @click="pasteClick"
+                                :class="canPaste ? 'is-primary' : 'is-disabled'"
+                                title="Paste competency">
+                                <span class="icon">
+                                    <i class="fa fa-paste" />
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                :disabled="!clipboardContainsItem"
+                                class="button is-outlined "
+                                @click="clearClipboard"
+                                :class="clipboardContainsItem? 'is-danger' : 'is-disabled'"
+                                title="Clear clipboard">
+                                <span class="icon">
+                                    <i class="fas fa-clipboard" />
+                                </span>
+                            </button>
+                        </template>
                     </div>
                 </div>
                 <!-- IMPORT WORKFLOW BUTTONS -->
@@ -503,7 +505,9 @@ export default {
                 forceFallback: true
             },
             multipleSelected: false,
-            addingNode: false,
+            // Where the last new competency went (a parent id, or the framework's for the top level),
+            // so "done & add another" adds the next one there too.
+            addingTo: null,
             structure: [],
             once: true,
             dragging: false,
@@ -516,7 +520,6 @@ export default {
             isDraggable: true,
             shiftKey: false,
             arrowKey: null,
-            addCompetencyOrChildText: "Add",
             hierarchy: null,
             selectedSubject: null,
             availablePersons: [],
@@ -541,23 +544,13 @@ export default {
             // Vue 3 no longer fires non-deep watchers on in-place mutation.
             deep: true,
             handler: function() {
-                if (this.selectedArray.length > 1) {
-                    this.multipleSelected = true;
-                } else {
-                    this.multipleSelected = false;
-                    this.addingNode = false;
-                }
-                if (this.selectedArray.length === 1) {
-                    this.addCompetencyOrChildText = "Add Child";
-                } else {
-                    this.addCompetencyOrChildText = "Add";
-                }
+                this.multipleSelected = this.selectedArray.length > 1;
                 this.$emit('selected-array', this.selectedArray);
             }
         },
         addAnother: function(val) {
             if (val) {
-                this.onClickCreateNew();
+                this.onClickCreateNew(this.addingTo);
                 useEditorStore().setAddAnother(false);
             }
         },
@@ -595,6 +588,11 @@ export default {
         },
         competencies: function() {
             return this.container.competency;
+        },
+        // True if competencies can be selected (checked) for the toolbar's selection-based buttons.
+        canSelect: function() {
+            return this.canEdit && this.hierarchyEnabled &&
+                !['import', 'importPreview', 'importLight', 'crosswalk', 'competencySearch'].includes(this.view);
         },
         canCopyOrCut: function() {
             if (this.selectedArray && this.selectedArray.length === 1) {
@@ -1096,6 +1094,7 @@ export default {
         },
         add: async function(containerId, previousSibling) {
             var me = this;
+            this.addingTo = containerId;
             var c = new window[this.nodeType]();
             var initialCompetencies = this.container.competency ? this.container.competency.slice() : null;
             var initialRelations = this.container.relation ? this.container.relation.slice() : null;
@@ -1275,12 +1274,11 @@ export default {
             this.deleteObject(this.container);
             useAppStore().clearImport();
         },
-        onClickCreateNew: async function() {
-            let parent = this.container.shortId();
-            if (this.selectedArray.length === 1) {
-                parent = this.selectedArray[0];
+        // Adds a new competency under parent (the framework itself for the top level).
+        onClickCreateNew: async function(parent) {
+            if (parent == null) {
+                parent = this.container.shortId();
             }
-
             this.loading = true;
             try {
                 await this.add(parent, null);
@@ -1288,8 +1286,6 @@ export default {
                 appError(e);
             }
             this.loading = false;
-
-            this.addingNode = false;
         },
         deleteSelected: async function() {
             let item = await EcRepository.get(this.selectedArray[0]);

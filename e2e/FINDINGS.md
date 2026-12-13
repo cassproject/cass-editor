@@ -49,6 +49,7 @@ passed" — at which point remove the `test.fail()` line.
 | Share Assertions: a failed search for people left both lists empty, as if there were no users, and threw an uncaught error (#1400) | `ShareAssertions.vue` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
+| AUTH-05: the copy/cut/paste/clipboard toolbar showed on frameworks the user cannot edit (#671 hides the whole editing toolbar from them) | `Hierarchy.vue` |
 | Remote CaSS import of a single framework or taxonomy ended on the list instead of showing its preview: shortening the list to the selection cleared the selection, so the next pass dropped the item being imported (IMP-07) | `ImportServer.vue` |
 | Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
 | Paste Text showed the internal status "parseText" while saving | `ImportTabs.vue` |
@@ -58,7 +59,6 @@ passed" — at which point remove the `test.fail()` line.
 
 | Case | Bug |
 |---|---|
-| AUTH-05 | Copy/cut/paste/clipboard toolbar shown on frameworks the user cannot edit |
 | SRCH-01 | In-framework search was removed in 2020 (commit 09abde0ad) and is to come back |
 | SHARE-01 | After a deep link or reload, a reader of a private framework lands on the list; under load the owner sometimes gets no edit controls (not reproduced on demand). Pages now wait for the saved login (which fixed DND-03's title drop), so this may be fixed too |
 | FWL-03 | "Show only mine" never renders in a directory |

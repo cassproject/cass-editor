@@ -412,7 +412,7 @@ test.describe('Users & groups', () => {
                 await app2.go('/frameworks');
                 await app2.go(route);
                 await expect(page2.getByText(competency).first()).toBeVisible({ timeout: 20_000 });
-                await expect(page2.getByText(/^\s*add\s*$/i).first()).toBeVisible({ timeout: 20_000 });
+                await expect(page2.getByText(/^\s*add new\s*$/i).first()).toBeVisible({ timeout: 20_000 });
             }).toPass({ timeout: 90_000 });
             await expect(page2.locator('.fa-edit').first()).toBeVisible();
         } finally {

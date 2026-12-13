@@ -110,7 +110,7 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   PropertyString → Property → ThingEditing `ancestorWith` update chain.)*
 
 ### FW-03 — Add top-level competency (P0)
-1. On an owned framework, click "add" → "create new".
+1. On an owned framework, click "add new".
 2. Type a name in the textarea, blur, click "done".
 - **Expected:** Competency appears in the hierarchy with its name; item count
   chip increments; persists after reload. When the edit modal opens, the name
@@ -118,8 +118,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   typing replaces it without clicking or clearing the box first.
 
 ### FW-04 — Add child competency (P1)
-1. Hover an existing competency, use its add/child affordance (or add while a
-   competency is selected).
+1. Hover an existing competency, use its add/child affordance (or check one
+   competency and click "add child").
 - **Expected:** Child renders indented under the parent; caret expands and
   collapses the parent.
 
@@ -157,6 +157,18 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### FW-11 — Comments (P2)
 1. With comments enabled, add a comment to a competency; reply; edit; delete.
 - **Expected:** Comment thread renders; deletion asks for confirmation.
+
+### FW-12 — Hierarchy toolbar stays put (P1)
+1. On an owned framework, look at the toolbar above the hierarchy with nothing
+   checked, then check one competency, then a second, then copy one.
+2. Open a framework you cannot edit.
+- **Expected:** "add new", "search to add", "add child", "edit multiple",
+  "delete", copy, cut, paste and clear clipboard are always shown in the same
+  places; each is disabled when it does not apply ("add child", "delete",
+  copy and cut need exactly one competency checked, "edit multiple" two or
+  more, paste a clipboard item and another competency checked). "add new" and
+  "search to add" work in one click. On a framework you cannot edit none of
+  them are shown.
 
 ---
 
@@ -501,7 +513,7 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 - **Expected:** Matches highlight/filter in the hierarchy; clearing restores.
 
 ### SRCH-02 — Competency search modal (P1)
-1. From add → "search" (instead of create new), search another framework's
+1. Click "search to add" (instead of "add new"), search another framework's
    competencies, select one, add.
 - **Expected:** Cross-framework results appear; selected competency is added
   (copy or link per prompt); modal closes cleanly.
