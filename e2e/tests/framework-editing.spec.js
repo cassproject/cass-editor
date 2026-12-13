@@ -1,4 +1,4 @@
-// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-11).
+// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-13).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -263,8 +263,7 @@ test.describe('Framework viewing & editing', () => {
         await openFramework(app, page, fw);
         await expect(itemCount(page)).toContainText('1 item');
 
-        await hierarchyButtons(page).getByText('Add', { exact: true }).click();
-        await hierarchyButtons(page).getByText('create new', { exact: true }).click();
+        await hierarchyButtons(page).getByText('add new', { exact: true }).click();
         await expect(editor(page)).toBeVisible({ timeout: CREATE_TIMEOUT });
         const name = unique('FW-03 new competency');
         await setName(page, name);
@@ -289,8 +288,7 @@ test.describe('Framework viewing & editing', () => {
         const fw = await app.seedFramework({ name: unique('FW-03 focus'), competencies: ['Existing'] });
         await openFramework(app, page, fw);
 
-        await hierarchyButtons(page).getByText('Add', { exact: true }).click();
-        await hierarchyButtons(page).getByText('create new', { exact: true }).click();
+        await hierarchyButtons(page).getByText('add new', { exact: true }).click();
         await expect(editor(page)).toBeVisible({ timeout: CREATE_TIMEOUT });
         const box = editor(page).locator('.lode__name textarea').first();
         await expect(box).toBeFocused({ timeout: 10_000 });
@@ -316,8 +314,7 @@ test.describe('Framework viewing & editing', () => {
         await openFramework(app, page, fw);
 
         await check(page, parent);
-        await hierarchyButtons(page).getByText('Add Child', { exact: true }).click();
-        await hierarchyButtons(page).getByText('create new', { exact: true }).click();
+        await hierarchyButtons(page).getByText('add child', { exact: true }).click();
         await expect(editor(page)).toBeVisible({ timeout: CREATE_TIMEOUT });
         const name = unique('FW-04 child');
         await setName(page, name);
@@ -665,6 +662,73 @@ test.describe('Framework viewing & editing', () => {
         await expect(sidebar.getByText(edited)).toHaveCount(0);
         await expect(sidebar.getByText(first)).toBeVisible();
         await expect.poll(() => storedComments(page, fw.id)).toEqual([first]);
+    });
+
+    test.describe('FW-12 hierarchy toolbar stays put @P1', () => {
+        const ALL = ['add new', 'search to add', 'add child', 'Edit multiple', 'delete', 'Copy competency', 'Cut competency', 'Paste competency', 'Clear clipboard'];
+
+        /** Every toolbar button: its label (or title, for icon-only buttons), place and enabled state. */
+        const toolbarState = (page) => hierarchyButtons(page).locator('button').evaluateAll((buttons) => buttons.map((b) => {
+            const r = b.getBoundingClientRect();
+            return { key: b.textContent.replace(/\s+/g, ' ').trim() || b.title, x: Math.round(r.x), y: Math.round(r.y), enabled: !b.disabled };
+        }));
+
+        /** Checks that the toolbar has every button where it was first seen, with exactly `enabled` enabled. */
+        async function expectToolbar(page, layout, enabled) {
+            await expect.poll(async () => (await toolbarState(page)).filter((b) => b.enabled).map((b) => b.key))
+                .toEqual(ALL.filter((k) => enabled.includes(k)));
+            const now = await toolbarState(page);
+            expect(now.map(({ key, x, y }) => ({ key, x, y }))).toEqual(layout);
+        }
+
+        test('buttons keep their place and are disabled when they do not apply', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-12'), competencies: ['Toolbar one', 'Toolbar two'] });
+            const [one, two] = [fw.competencies['Toolbar one'], fw.competencies['Toolbar two']];
+            await openFramework(app, page, fw);
+
+            // Nothing checked: only the two add buttons apply.
+            await expect.poll(async () => (await toolbarState(page)).map((b) => b.key)).toEqual(ALL);
+            const layout = (await toolbarState(page)).map(({ key, x, y }) => ({ key, x, y }));
+            await expectToolbar(page, layout, ['add new', 'search to add']);
+
+            // One checked: add child, delete, copy and cut.
+            await check(page, one);
+            await expectToolbar(page, layout, ['add new', 'search to add', 'add child', 'delete', 'Copy competency', 'Cut competency']);
+
+            // Two checked: edit multiple; nothing that needs exactly one.
+            await check(page, two);
+            await expectToolbar(page, layout, ['add new', 'search to add', 'Edit multiple']);
+
+            // One copied and another checked: paste and clear clipboard.
+            await page.locator(`label[for="${two}checkbox"]`).click();
+            await expect(page.locator(`input[id="${two}checkbox"]`)).not.toBeChecked();
+            await hierarchyButtons(page).locator('button[title="Copy competency"]').click();
+            await check(page, two);
+            await expectToolbar(page, layout, ['add new', 'search to add', 'Edit multiple', 'Paste competency', 'Clear clipboard']);
+
+            // "add new" is one click, even with competencies checked, and adds at the top level.
+            await hierarchyButtons(page).getByText('add new', { exact: true }).click();
+            await expect(editor(page)).toBeVisible({ timeout: CREATE_TIMEOUT });
+            const name = unique('FW-12 top level');
+            await setName(page, name);
+            await done(page);
+            await expect.poll(async () => (await competenciesOf(app, fw.id)).length).toBe(3);
+            const newId = (await competenciesOf(app, fw.id)).find((id) => id !== one && id !== two);
+            await expect.poll(async () => text((await app.fetchObject(newId))?.name)).toBe(name);
+            const relations = await Promise.all([].concat((await app.fetchObject(fw.id)).relation ?? []).map((r) => app.fetchObject(r)));
+            expect(relations.filter((r) => r && r.source === newId)).toEqual([]);
+        });
+
+        test('none of the editing buttons show on a framework the user cannot edit', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-12 read-only'), foreign: true, competencies: ['Not mine'] });
+            await app.waitIndexed(`@id:"${fw.id}"`);
+            await openFramework(app, page, fw);
+            await expect(page.locator('.lode__hierarchy').getByText('Not mine').first()).toBeVisible();
+            await expect(hierarchyButtons(page).locator('button')).toHaveCount(0);
+            await expect(page.locator('.lode__hierarchy input[type=checkbox]')).toHaveCount(0);
+        });
     });
 
     test.describe('FW-13 version history @P2', () => {
