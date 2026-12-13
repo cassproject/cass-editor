@@ -67,9 +67,12 @@ test.describe('Frameworks list', () => {
     test('FWL-02 search filters the list and clearing restores it @P1', async ({ app, page, account, console }) => {
         await app.login(account);
         const t = token('fwltwo');
+        const otherToken = token('fwltwoother');
         const match = await seedFramework(page, { name: `FWL-02 alpha ${t}` });
-        const other = await seedFramework(page, { name: `FWL-02 beta ${token('fwltwoother')}` });
+        const other = await seedFramework(page, { name: `FWL-02 beta ${otherToken}` });
+        // Wait for both: on a fresh server they can be the only frameworks the unfiltered list shows.
         await waitIndexedCount(page, `@type:Framework AND ${t}`, 1);
+        await waitIndexedCount(page, `@type:Framework AND ${otherToken}`, 1);
 
         await app.open('/frameworks');
         await expect(listRows(page).first()).toBeVisible();

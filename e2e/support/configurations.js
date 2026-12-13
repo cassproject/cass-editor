@@ -154,7 +154,7 @@ export async function browserDefaultId(page) {
  * saved, so the shared server's configuration screens stay as they are. See addConfigurationToSearches.
  */
 export async function addConfigurationsAheadInSearches(page, extra) {
-    const guidOf = (id) => id.split('/').filter((part) => /^[0-9a-f-]{36}$/.test(part)).pop();
+    const guidOf = (id) => id.split('/').findLast((part) => /^[0-9a-f-]{36}$/.test(part));
     const byGuid = new Map(extra.map((c) => [guidOf(c['@id']), c]));
     await page.route(/\/sky\/repo\/search/, async (route) => {
         const body = route.request().postData() ?? '';

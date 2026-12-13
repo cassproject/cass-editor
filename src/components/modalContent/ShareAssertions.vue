@@ -256,7 +256,7 @@ export default {
             this.availablePersons = people;
         }).catch((e) => {
             appError(e);
-            this.personsError = e && e.message || String(e);
+            this.personsError = e?.message || String(e);
         }).finally(() => {
             this.personsLoading = false;
         });
