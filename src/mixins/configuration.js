@@ -572,7 +572,18 @@ export const configuration = {
             this.buildSimpleConfigObjectRelationshipData(simpleConfigObj, cco);
             this.buildSimpleConfigObjectAlignmentData(simpleConfigObj, cco);
             this.buildSimpleConfigDefaultPermissionData(simpleConfigObj, cco);
+            // The stored order of each object type's display categories, which the editor shows
+            // them in. Only read to order the configuration's property tables: saving rebuilds
+            // "headings" from the properties.
+            simpleConfigObj.fwkHeadingOrder = this.getStoredHeadingOrder(cco["frameworkConfig"]);
+            simpleConfigObj.compHeadingOrder = this.getStoredHeadingOrder(cco["competencyConfig"]);
+            simpleConfigObj.taxonomyHeadingOrder = this.getStoredHeadingOrder(cco["taxonomyConfig"]);
+            simpleConfigObj.taxonHeadingOrder = this.getStoredHeadingOrder(cco["taxonConfig"]);
             return simpleConfigObj;
+        },
+        getStoredHeadingOrder(objectConfig) {
+            if (!objectConfig || !Array.isArray(objectConfig["headings"])) return [];
+            return objectConfig["headings"].filter((heading) => typeof heading === 'string').map((heading) => heading.trim());
         },
         generateCustomPropertyAvailableConcepts() {
             repo.searchWithParams('@type:ConceptScheme',
