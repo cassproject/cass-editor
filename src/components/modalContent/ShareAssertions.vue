@@ -31,6 +31,17 @@
         <template
             v-else
             #modal-body>
+            <div
+                v-if="personsError"
+                data-id="share-assertions-search-error"
+                class="notification is-danger is-light">
+                <i class="fa fa-exclamation-triangle" /> Could not load users: {{ personsError }}
+            </div>
+            <div
+                v-else-if="personsLoading"
+                data-id="share-assertions-search-loading">
+                <i class="fa fa-spinner fa-pulse" /> Loading users...
+            </div>
             <div class="assertion-share-container">
                 <div class="assertion-share-block">
                     <h4 class="header is-size-3">
@@ -45,7 +56,7 @@
                             v-model="subjectFilter"
                             placeholder="search for person...">
                     </div>
-                    <div v-if="filteredAvailableSubjects.length === 0 && subjectFilter === ''">
+                    <div v-if="!personsLoading && !personsError && filteredAvailableSubjects.length === 0 && subjectFilter === ''">
                         <i class="fa fa-info-circle" /> No users found
                     </div>
                     <div v-if="filteredAvailableSubjects.length > 0">
@@ -102,7 +113,7 @@
                             v-model="targetFilter"
                             placeholder="search for person...">
                     </div>
-                    <div v-if="filteredAvailableTargets.length === 0 && targetFilter === ''">
+                    <div v-if="!personsLoading && !personsError && filteredAvailableTargets.length === 0 && targetFilter === ''">
                         <i class="fa fa-info-circle" /> No users found
                     </div>
                     <div v-if="filteredAvailableTargets.length > 0">
@@ -209,6 +220,8 @@ export default {
             shareSubjects: {},
             shareTargets: {},
             availablePersons: [],
+            personsLoading: true,
+            personsError: null,
             subjectFilter: '',
             targetFilter: '',
             isDone: false
@@ -238,8 +251,14 @@ export default {
         }
     },
     mounted: async function() {
+        // A failed search must not look like a server without users.
         EcPerson.search(window.repo, '*', null, null, {size: 10000}).then((people) => {
             this.availablePersons = people;
+        }).catch((e) => {
+            appError(e);
+            this.personsError = e?.message || String(e);
+        }).finally(() => {
+            this.personsLoading = false;
         });
     },
     methods: {

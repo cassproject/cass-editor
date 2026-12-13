@@ -4,7 +4,7 @@ import { randomId } from '../support/app.js';
 import { cassAtLeast } from '../support/env.js';
 import {
     seedConfiguration, seedFramework, configurationIdsNamed, configRow, openConfigurations,
-    browserDefaultId, configurationData, addConfigurationToSearches,
+    browserDefaultId, configurationData, addConfigurationToSearches, addConfigurationsAheadInSearches,
 } from '../support/configurations.js';
 
 const activeModal = (page) => page.locator('.modal.is-active');
@@ -130,6 +130,36 @@ test.describe('Configurations', () => {
         // The rename stuck: still listed by name after a reload.
         await openConfigurations(app, name);
         await expect(configRow(configPage(page), name).getByTitle('Manage configuration')).toBeVisible();
+        expect(problems(log)).toEqual([]);
+    });
+
+    // cass-editor#1362: a configuration just added was not listed. The list asked CaSS for its
+    // default first page (50); it now asks for every configuration (d2a916df0).
+    test('CFG-01 a new configuration is listed when the server holds more than a page of configurations @P1', async ({ app, page, account, console: log }) => {
+        test.slow(); // the list loads and renders 60 more configurations, three times
+        await app.login(account);
+        // 60 configurations listed ahead of every real one, only in this page's searches.
+        const others = await page.evaluate((list) => list.map((data) => {
+            const c = new schema.Thing();
+            c.copyFrom(data);
+            c.generateId(repo.selectedServer);
+            c.addOwner(EcPpk.generateKey().toPk());
+            return JSON.parse(c.toJson());
+        }), Array.from({ length: 60 }, (_, i) => configurationData({ name: unique(`CFG-01 other ${i + 1}`) })));
+        await addConfigurationsAheadInSearches(page, others);
+        await app.open('/configuration');
+        await expect(configRow(configPage(page), others[59].name)).toBeVisible({ timeout: 30_000 });
+
+        const name = unique('CFG-01 added');
+        await configPage(page).getByText('create new configuration').click();
+        await expect(nameInput(page)).toHaveValue('New Configuration');
+        await nameInput(page).fill(name);
+        await saveConfiguration(page).click();
+        await expect(configRow(configPage(page), name)).toBeVisible({ timeout: 30_000 });
+        await expect.poll(() => configurationIdsNamed(page, name)).toHaveLength(1);
+
+        // Still listed on a fresh load of the page.
+        await openConfigurations(app, name);
         expect(problems(log)).toEqual([]);
     });
 

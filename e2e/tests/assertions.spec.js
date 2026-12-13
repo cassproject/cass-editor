@@ -383,6 +383,26 @@ test.describe('Assertions', () => {
         expect(seenByRecipient).toEqual({ subject: me, agent: me, negative: false });
     });
 
+    // cass-editor#1400: "no results" in the Share Assertions user search. A failed search for people
+    // used to leave the lists empty, as if there were no users; it is now reported.
+    test('ASSN-05 a failed search for people is reported, not shown as an empty list @P2', async ({ app, page, account }) => {
+        await app.login(account);
+        await expect(page.locator('#app a[data-id="share-assertions-button"]')).toBeVisible({ timeout: 60_000 });
+        // The modal searches for every person: '*'.
+        await page.route(/\/sky\/repo\/search/, (route) => {
+            const query = /name="data"\r?\n\r?\n(.*)\r?\n/.exec(route.request().postData() ?? '')?.[1] ?? '';
+            if (!query.startsWith('(*)') || !query.includes('Person')) return route.fallback();
+            return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Simulated search failure' });
+        });
+
+        await page.locator('#app a[data-id="share-assertions-button"]').click();
+        const modal = page.locator('.modal.is-active').filter({ hasText: 'Share Assertions' });
+        await expect(modal).toBeVisible();
+        await expect(modal.locator('[data-id="share-assertions-search-error"]')).toContainText('Could not load users');
+        await expect(modal.getByText('No users found')).toHaveCount(0);
+        await expect(modal.locator('[data-id="share-assertions-subject-option"]')).toHaveCount(0);
+    });
+
     test('ASSN-02 evidence still shows after leaving the framework and coming back @P1', async ({ app, page, account, console }) => {
         test.slow();
         await app.login(account);

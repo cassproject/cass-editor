@@ -71,6 +71,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### FWL-02 — Search (P1)
 1. Type part of a framework name in the search bar; press Enter or click 🔍.
 - **Expected:** List filters to matches; clearing the search restores the list.
+  A word also finds names where it is followed by `'s`, in any case ("sinek"
+  finds "Sinek's"; #629).
 
 ### FWL-03 — Filters and sort (P1)
 1. Toggle "Owned By Me", "Not Owned By Me", "Config Matches Default" quick
@@ -363,7 +365,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### CFG-01 — Create and save a configuration (P1)
 1. `#/configuration` → "create new configuration" → rename it → save.
 - **Expected:** Config appears in the list with its name (not "New
-  Configuration" — verify the rename stuck).
+  Configuration" — verify the rename stuck), also when the server holds more
+  configurations than one search page (50; #1362).
 
 ### CFG-02 — Set as framework default (P0)
 1. Open an owned framework → click the toolbar configuration button ("No
@@ -433,6 +436,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### ASSN-05 — Share assertions (P2)
 1. Share → ShareAssertions modal → select a contact and share.
 - **Expected:** Encrypted assertion share completes without console errors.
+  If the search for people fails, the modal says so instead of showing empty
+  lists (#1400).
 
 ---
 
@@ -478,6 +483,14 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### GRP-03 — Group permissions on content (P2)
 1. Share a framework with a group; verify a group member's access.
 - **Expected:** Membership grants the shared role.
+
+### GRP-04 — Find my groups' frameworks (P2)
+1. As a member of a group, open `#/frameworks` with a framework owned only by
+   the group.
+2. Filter & sort → "Owned by me"; then apply search to "Owner name" and search
+   for a word of the group's name.
+- **Expected:** The group's framework is listed in both cases; frameworks owned
+  by others are not (#811).
 
 ---
 
@@ -571,6 +584,12 @@ import URL flow → crosswalk to alignment step → configurations → timeline.
 1. Grep-level check (code review, not UI): no `this.$store`, `mapGetters`,
    `mapMutations`, or Vuex imports; Pinia store calls use members that exist.
 - **Expected:** `npm run lint` passes with 0 errors.
+
+### REG-05 — Large framework (P1)
+1. Open a framework of a few hundred competencies; expand all and scroll to the
+   end.
+- **Expected:** No failed requests and no console errors; at most 10 requests
+  to CaSS are in flight at once (#771).
 
 ---
 

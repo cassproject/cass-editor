@@ -1,8 +1,9 @@
-// TEST-CASES.md §13 Users & groups (GRP-01 … GRP-03).
+// TEST-CASES.md §13 Users & groups (GRP-01 … GRP-04).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { App } from '../support/app.js';
 import { publicKeyOf } from '../support/assertions.js';
 import { fetchStored, openSeededFramework, openShareModal, shareWith, waitForRoles } from '../support/sharing.js';
+import { listRows, openFilterAndSort, row, search, seedFramework, toggleOption, token, waitIndexedCount } from '../support/frameworks-list.js';
 
 const editor = (page) => page.locator('#user-groups');
 // Its accessible name also holds the icon's "+"; the label itself is the button's text.
@@ -417,5 +418,80 @@ test.describe('Users & groups', () => {
         } finally {
             await context.close();
         }
+    });
+
+    // cass-editor#811: the frameworks of a group the user belongs to can be told from the rest.
+    test('GRP-04 my groups\' frameworks show under "Owned by me" and when searching by the group\'s name @P2', async ({ app, page, account, console }) => {
+        // A group save, then two framework list loads.
+        test.slow();
+        await openGroups(app, page, account);
+        const t = token('grpfw');
+        const groupWord = token('grpname');
+        const groupName = `Group ${groupWord} ${t}`;
+        await createGroup(page, groupName);
+
+        // A framework owned only by the group (not by the user), and one owned by someone else.
+        const { groupPem, id, name } = await page.evaluate(async ({ groupName, name }) => {
+            const groups = await EcOrganization.search(window.repo, `"${groupName}"`, null, null, { size: 20 });
+            const ppk = await groups.find((g) => g.getName() === groupName).getCurrentOrgKey();
+            const eim = new EcIdentityManager();
+            const identity = new EcIdentity();
+            identity.ppk = ppk;
+            eim.addIdentity(identity);
+            const f = new EcFramework();
+            f.generateId(repo.selectedServer);
+            f.setName(name);
+            f.addOwner(ppk.toPk());
+            await repo.multiput([f], null, null, eim);
+            return { groupPem: ppk.toPk().toPem(), id: f.shortId(), name };
+        }, { groupName, name: `GRP-04 group's ${t}` });
+        const theirs = await seedFramework(page, { name: `GRP-04 theirs ${t}`, foreign: true });
+        // A person whose name also matches t (and who owns nothing), so that searching owner names
+        // for t finds both a person and the group.
+        await page.evaluate(async (personName) => {
+            const ppk = EcPpk.generateKey();
+            const eim = new EcIdentityManager();
+            const identity = new EcIdentity();
+            identity.ppk = ppk;
+            eim.addIdentity(identity);
+            const person = new EcPerson();
+            person.assignId(repo.selectedServer, ppk.toPk().fingerprint());
+            person.addOwner(ppk.toPk());
+            person.name = personName;
+            await repo.multiput([person], null, null, eim);
+        }, `Person ${t}`);
+        await waitIndexedCount(page, `@type:Framework AND ${t}`, 2);
+        await waitIndexedCount(page, `@type:Person AND ${t}`, 1);
+        expect((await fetchStored(page, id)).owner).toEqual([groupPem]);
+
+        // The editor adds the keys of the user's groups to the user's identities after login.
+        await app.open('/frameworks');
+        await expect.poll(() => page.evaluate((pem) => EcIdentityManager.default.ids.some((i) => i.ppk.toPk().toPem() === pem), groupPem), { timeout: 60_000 }).toBe(true);
+        await search(page, t);
+        await expect(listRows(page)).toHaveCount(2);
+
+        // Owned by me: the group's framework, not the other one.
+        const panel = await openFilterAndSort(page);
+        await toggleOption(panel, 'ownedByMe');
+        await expect(page.locator('#ownedByMe')).toBeChecked();
+        await expect(row(page, theirs.name)).toHaveCount(0);
+        await expect(row(page, name)).toBeVisible();
+        await expect(listRows(page)).toHaveCount(1);
+        await toggleOption(panel, 'ownedByMe');
+        await expect(listRows(page)).toHaveCount(2);
+
+        // Search applied to "Owner name" only: a word of the group's name finds its framework...
+        await toggleOption(panel, 'ownerName');
+        await expect(page.locator('#ownerName')).toBeChecked();
+        await search(page, groupWord);
+        await expect(row(page, name)).toBeVisible();
+        await expect(listRows(page)).toHaveCount(1);
+        // ...and so does a word that also matches a person's name. (List.vue joins the people's and
+        // the groups' owner clauses without " OR "; CaSS's query_string defaults to OR, so it works.)
+        await search(page, t);
+        await expect(row(page, name)).toBeVisible();
+        await expect(row(page, theirs.name)).toHaveCount(0);
+        await expect(listRows(page)).toHaveCount(1);
+        expect(problems(console)).toEqual([]);
     });
 });
