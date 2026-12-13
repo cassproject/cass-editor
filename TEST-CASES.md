@@ -404,6 +404,8 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### ASSN-05 — Share assertions (P2)
 1. Share → ShareAssertions modal → select a contact and share.
 - **Expected:** Encrypted assertion share completes without console errors.
+  If the search for people fails, the modal says so instead of showing empty
+  lists (#1400).
 
 ---
 

@@ -46,6 +46,7 @@ passed" — at which point remove the `test.fail()` line.
 | Confirming a competency delete before its usage counts loaded threw | `DeleteCompetencyConfirm.vue` |
 | A CSV ending with a line break (as spreadsheet programs save them) failed to import: its empty last row was reported as missing required fields (#1428) | `utils/csv.js`, `mixins/import.js` |
 | The configuration list showed only the first page (~50) | `mixins/configuration.js` |
+| Share Assertions: a failed search for people left both lists empty, as if there were no users, and threw an uncaught error (#1400) | `ShareAssertions.vue` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
 
