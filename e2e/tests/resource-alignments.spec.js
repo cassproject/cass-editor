@@ -110,6 +110,39 @@ test.describe('Resource alignments', () => {
         expect(problems(console)).toEqual([]);
     });
 
+    // A resource aligned to several competencies shows on each, so removing it from one must not
+    // delete it: only that competency's alignment goes, and the resource keeps the others.
+    test('RES-04 removing a resource from one competency keeps its alignment to another @P1', async ({ app, page, account, console }) => {
+        test.slow();
+        await app.login(account);
+        const configuration = await seedConfiguration(page, { name: unique('Resource config') });
+        const fw = await seedFramework(page, { name: unique('Shared resource'), competencies: ['Removed from', 'Kept on'], configuration });
+        const removedFrom = fw.competencies['Removed from'];
+        const keptOn = fw.competencies['Kept on'];
+        const url = 'https://example.com/e2e/shared-' + Date.now();
+        const resource = await seedResource(page, {
+            alignments: [{ competencyId: removedFrom, alignmentType: 'teaches' }, { competencyId: keptOn, alignmentType: 'teaches' }],
+            name: 'E2E shared', url,
+        });
+        await app.waitIndexed(`@type:CreativeWork AND educationalAlignment.targetUrl:"${keptOn}"`);
+
+        await openFramework(page, fw);
+        await editCompetency(page, removedFrom);
+        const teaches = propertyField(editor(page), 'teaches (resource)');
+        await expect.poll(() => resourceValues(page, 'teaches (resource)')).toContain(url);
+        await teaches.locator('.has-text-danger .fa-times').first().click();
+        await dialog(page, 'Confirm Remove Property').getByRole('button', { name: 'Confirm Remove Property' }).click();
+
+        // CaSS keeps the resource with only its other alignment.
+        await expect.poll(async () => (await app.fetchObject(resource))?.educationalAlignment, { timeout: 20_000 })
+            .toMatchObject({ targetUrl: keptOn, alignmentType: 'teaches' });
+        await expect(teaches).toHaveCount(0);
+        await closeEditor(page);
+        await editCompetency(page, keptOn);
+        await expect.poll(() => resourceValues(page, 'teaches (resource)')).toEqual(expect.arrayContaining(['E2E shared', url]));
+        expect(problems(console)).toEqual([]);
+    });
+
     // cass-editor#723: without a configuration the editor offered no resource alignments at all.
     test('RES-02 a framework without a configuration shows and adds resource alignments @P1', async ({ app, page, account, console }) => {
         test.slow();

@@ -914,7 +914,7 @@ export default {
                     return me.alignments[key];
                 };
                 profile[key]["remove"] = function(competency, id) {
-                    return me.removeResourceAlignment(id);
+                    return me.removeResourceAlignment(id, competency, alignmentTypes[i]);
                 };
                 profile[key]["add"] = function(selectedCompetencyId, values) {
                     return me.addResourceAlignments(selectedCompetencyId, key, values);
@@ -1087,12 +1087,55 @@ export default {
                 }, appError);
             }
         },
-        removeResourceAlignment: async function(resourceId) {
+        /**
+         * Removes a resource's alignmentType alignment to competencyId (versioned or not). The
+         * resource keeps its other alignments; it is deleted only when none remain.
+         */
+        removeResourceAlignment: async function(resourceId, competencyId, alignmentType) {
             let c = await EcRepository.get(resourceId);
-            let me = this;
-            this.repo.deleteRegistered(c, function() {
-                const editorStore = useEditorStore();
-                editorStore.addEditsToUndo([{operation: "delete", obj: c}]);
+            if (!c) {
+                return;
+            }
+            const editorStore = useEditorStore();
+            const competency = EcRemoteLinkedData.trimVersionFromUrl(competencyId);
+            const isCompetency = (target) => typeof target === "string" && EcRemoteLinkedData.trimVersionFromUrl(target) === competency;
+            let initial = c.educationalAlignment == null ? [] : c.educationalAlignment;
+            if (!EcArray.isArray(initial)) {
+                initial = [initial];
+            }
+            let removed = false;
+            let remaining = [];
+            for (const alignment of initial) {
+                if (!alignment || alignment.alignmentType !== alignmentType) {
+                    remaining.push(alignment);
+                    continue;
+                }
+                const targets = EcArray.isArray(alignment.targetUrl) ? alignment.targetUrl : [alignment.targetUrl];
+                const kept = targets.filter((target) => !isCompetency(target));
+                if (kept.length === targets.length) {
+                    remaining.push(alignment);
+                    continue;
+                }
+                removed = true;
+                if (kept.length > 0) {
+                    remaining.push({...alignment, targetUrl: EcArray.isArray(alignment.targetUrl) ? kept : kept[0]});
+                }
+            }
+            if (!removed) {
+                editorStore.setRefreshAlignments(true);
+                return;
+            }
+            if (remaining.length === 0) {
+                this.repo.deleteRegistered(c, function() {
+                    editorStore.addEditsToUndo([{operation: "delete", obj: c}]);
+                    editorStore.setRefreshAlignments(true);
+                }, appError);
+                return;
+            }
+            const initialValue = JSON.parse(JSON.stringify(c.educationalAlignment));
+            c.educationalAlignment = remaining.length === 1 ? remaining[0] : remaining;
+            this.repo.saveTo(c, function() {
+                editorStore.addEditsToUndo([{operation: "update", id: c.shortId(), fieldChanged: ["educationalAlignment"], initialValue: [initialValue], changedValue: [c.educationalAlignment]}]);
                 editorStore.setRefreshAlignments(true);
             }, appError);
         },
