@@ -868,26 +868,13 @@ export default {
         },
         // Loads the schema (not the context!) for this object, if available and if it is where it should be (at the url of the fully qualified @type).
         loadSchema: function(after, type) {
-            var me = this;
-            if (type == null) type = this.type;
-            if (type.startsWith("http://schema.org/")) {
+            const loading = useLodeStore().loadSchemaForType(type == null ? this.type : type);
+            if (loading == null) {
                 if (after != null) after();
-                return;
-            } else if (type.indexOf("ConceptScheme") !== -1) {
-                type = "https://schema.cassproject.org/0.4/skos/ConceptScheme";
-            } else if (type.indexOf("Concept") !== -1) {
-                type = "https://schema.cassproject.org/0.4/skos/Concept";
-            } else if (type.indexOf("skos") !== -1) {
-                type = "https://schema.cassproject.org/0.4/skos";
-            }
-            const lodeStore = useLodeStore();
-            if (lodeStore.schemata[type] === undefined && type.indexOf("EncryptedValue") === -1) {
-                // Shared with App.vue's preload; schema.cassproject.org schemas come from the app's own copy.
-                lodeStore.loadSchema(type).catch(() => {}).then(() => {
+            } else {
+                loading.then(() => {
                     if (after != null) after();
                 });
-            } else {
-                if (after != null) after();
             }
         },
         // Add a piece of new data to a property. Invoked by child components, in order to add data (for reactivity reasons).

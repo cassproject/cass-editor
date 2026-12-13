@@ -18,7 +18,7 @@ export function localSchemaUrl(url) {
     if (index === -1) {
         return url;
     }
-    let ending = url.substring(url.lastIndexOf('/')).indexOf('2') === -1 ? "/index.json-ld" : "";
+    let ending = url.substring(url.lastIndexOf('/')).includes('2') ? "" : "/index.json-ld";
     return window.location.origin + window.location.pathname + url.substring(index) + ending;
 }
 
@@ -146,11 +146,11 @@ export const useLodeStore = defineStore('lode', {
         // Loads the schema (not the context) for a type and indexes it in schemata, once: callers asking
         // while it loads share the request. Rejects if it cannot be loaded; a later call tries again.
         loadSchema(type) {
-            if (this.schemata[type] !== undefined || type.indexOf("EncryptedValue") !== -1) {
+            if (this.schemata[type] !== undefined || type.includes("EncryptedValue")) {
                 return Promise.resolve();
             }
             if (!_schemaLoads[type]) {
-                let url = type.indexOf("schema.org") !== -1 ? type + ".jsonld" : type;
+                let url = type.includes("schema.org") ? type + ".jsonld" : type;
                 _schemaLoads[type] = fetch(localSchemaUrl(url), {headers: {"Accept": "application/json"}})
                     .then((resp) => {
                         if (!resp.ok) throw new Error("Failed to fetch " + url);
@@ -166,6 +166,24 @@ export const useLodeStore = defineStore('lode', {
                     });
             }
             return _schemaLoads[type];
+        },
+        // Loads the schema a Thing of this type needs (Thing.vue and ThingEditing.vue). Returns a promise
+        // while it loads, or null when there is nothing to load (schema.org types, encrypted values, or an
+        // already loaded schema), so callers can carry on synchronously. A failed load resolves too.
+        loadSchemaForType(type) {
+            if (type.startsWith("http://schema.org/")) {
+                return null;
+            } else if (type.includes("ConceptScheme")) {
+                type = "https://schema.cassproject.org/0.4/skos/ConceptScheme";
+            } else if (type.includes("Concept")) {
+                type = "https://schema.cassproject.org/0.4/skos/Concept";
+            } else if (type.includes("skos")) {
+                type = "https://schema.cassproject.org/0.4/skos";
+            }
+            if (this.schemata[type] !== undefined || type.includes("EncryptedValue")) {
+                return null;
+            }
+            return this.loadSchema(type).catch(() => {});
         },
         // --- Mutations converted to actions ---
         setIsSavingProperty(value) {
