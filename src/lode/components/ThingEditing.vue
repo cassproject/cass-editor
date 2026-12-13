@@ -1185,18 +1185,10 @@ export default {
             }
             const lodeStore = useLodeStore();
             if (lodeStore.schemata[type] === undefined && type.indexOf("EncryptedValue") === -1) {
-                var augmentedType = type;
-                augmentedType += type.indexOf("schema.org") !== -1 ? ".jsonld" : "";
-                EcRemote.getExpectingObject("", augmentedType, async function(context) {
-                    lodeStore.setRawSchemata({id: type, obj: context});
-                    try {
-                        let expanded = await jsonld.expand(context);
-                        lodeStore.processSchemata({id: type, obj: expanded});
-                        if (after != null) after();
-                    } catch (err) {
-                        after();
-                    }
-                }, after);
+                // Shared with App.vue's preload; schema.cassproject.org schemas come from the app's own copy.
+                lodeStore.loadSchema(type).catch(() => {}).then(() => {
+                    if (after != null) after();
+                });
             } else {
                 if (after != null) after();
             }
