@@ -52,6 +52,11 @@ jobs:
       - name: Start CaSS and Elasticsearch
         run: docker compose -f e2e/docker-compose.yml up -d --wait
 
+      # The runner image lists Microsoft's apt repository, which sometimes answers 403 and fails the
+      # apt-get update behind --with-deps. Chromium's system dependencies come from Ubuntu's archive.
+      - name: Drop the Microsoft apt repository
+        run: (grep -rl packages.microsoft.com /etc/apt/sources.list.d/ || true) | xargs -r sudo rm -f
+
       # The Playwright version locked in package-lock.json (npx could fetch another one).
       - run: ./node_modules/.bin/playwright install --with-deps chromium
 
