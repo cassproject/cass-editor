@@ -553,7 +553,7 @@ export default {
                 });
             } else {
                 let name = "Taxonomy";
-                if (this.queryParams.ceasnDataFields === 'true') {
+                if (this.importQueryParams()?.ceasnDataFields === 'true') {
                     name = "Concept Scheme";
                 }
                 appStore.setImportStatus(name + " Imported.");

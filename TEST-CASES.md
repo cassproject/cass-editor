@@ -193,6 +193,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   enable/disable correctly (they are native buttons; disabled state follows
   clipboard/selection state).
 
+### DND-06 — Drag and drop by touch (P2)
+1. On a touch screen (phone, tablet), tap a competency, then drag it by its
+   handle with a finger to another place, and onto another competency.
+- **Expected:** Same results as DND-01 / DND-02; the finger moves the
+  competency, not the page (the page does not scroll with the drag).
+
 ---
 
 ## 5. Import
@@ -233,13 +239,19 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### IMP-06 — Paste Text import (P2)
 1. "Paste Text" → paste a competency list / tabbed hierarchy → adjust as
    prompted.
-- **Expected:** Live preview builds competencies from the text; "Competency
-  detected" status; import completes.
+2. Open "info"; try to import without a framework name; import.
+- **Expected:** Live preview builds competencies from the text, beside the text
+  box, showing indented lines nested; "info" explains how to nest (1 space per
+  level); import stays disabled until the framework has a name; while saving
+  the status says so ("Saving the framework..."); import completes and opens
+  the new framework in the editor.
 
 ### IMP-07 — Remote server import (P2)
 1. "Remote Server" → enter another CASS endpoint → select frameworks → import.
-- **Expected:** Remote list loads, selected frameworks copy to the local
-  server, progress and completion are reported.
+2. Repeat for taxonomies (import with `?concepts=true`).
+- **Expected:** Remote list loads, selected frameworks (or taxonomies, with
+  their concepts) copy to the local server, progress and completion are
+  reported; importing a single one shows its preview.
 
 ### IMP-08 — Cancel / import again (P2)
 1. During or after an import, use "cancel" and "import again".
@@ -459,7 +471,9 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. Rename a group beyond 60 chars; add/remove members; save; cancel changes.
 - **Expected:** ">60 chars" disables "done editing" with the length warning;
   save/cancel buttons enable only when the group changed and are clickable
-  native buttons.
+  native buttons. Saving after removing a member gives the group a new key:
+  the removed member can no longer read the group's keys, and the old key no
+  longer changes what the group owns.
 
 ### GRP-03 — Group permissions on content (P2)
 1. Share a framework with a group; verify a group member's access.

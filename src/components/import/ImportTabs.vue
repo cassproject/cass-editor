@@ -187,7 +187,11 @@
                 <span v-if="importTransition === 'upload'">
                     Ready
                 </span>
-                <span>
+                <!-- 'parseText' is the request to save (Import.vue watches for it), not a message -->
+                <span v-if="importStatus === 'parseText'">
+                    Saving the framework...
+                </span>
+                <span v-else>
                     {{ importStatus }}
                 </span>
             </span>

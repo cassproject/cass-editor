@@ -1,7 +1,7 @@
-// TEST-CASES.md §4 Hierarchy drag & drop (DND-01 … DND-05).
+// TEST-CASES.md §4 Hierarchy drag & drop (DND-01 … DND-06).
 //
-// The hierarchy is vuedraggable/SortableJS in fallback mode, so drags use real mouse events
-// (support/hierarchy.js dragTo). Every change is checked twice: in the page and in what
+// The hierarchy is vuedraggable/SortableJS in fallback mode, so drags use real mouse (or touch)
+// events (support/hierarchy.js dragTo). Every change is checked twice: in the page and in what
 // CaSS stored (the framework's competency order and its "narrows" relations, read from the server).
 import { test, expect, problems } from '../support/fixtures.js';
 import {
@@ -297,6 +297,39 @@ test.describe('DND-05 copy / cut / paste @P1', () => {
         await setSelected(page, c.Bravo);
         await expectButtons(page, []);
         await expectHierarchy(page, fw.id, names, tree('Alpha', 'Bravo'));
+        expect(problems(log)).toEqual([]);
+    });
+});
+
+test.describe('DND-06 drag and drop by touch @P2', () => {
+    // A touch screen (phone, tablet): issue #155.
+    test.use({ hasTouch: true });
+
+    test('DND-06 a finger reorders and nests competencies @P2', async ({ app, page, account, console: log }) => {
+        const { fw, c, names } = await setup(app, page, account, ['Alpha', 'Bravo', 'Charlie', 'Delta']);
+        // Records whether the page let the browser pan (scroll) with each finger move.
+        await page.evaluate(() => {
+            window.e2eTouchMoves = [];
+            window.addEventListener('touchmove', (e) => window.e2eTouchMoves.push(e.defaultPrevented));
+            window.addEventListener('scroll', () => window.e2eTouchMoves.push('scrolled'), true);
+        });
+
+        // Reorder: Alpha dragged down between Charlie and Delta.
+        await dragTo(page, c.Alpha, { before: c.Delta }, { touch: true });
+        await expectHierarchy(page, fw.id, names, tree('Bravo', 'Charlie', 'Alpha', 'Delta'));
+        expect((await storedTree(page, fw.id)).competency).toEqual([c.Bravo, c.Charlie, c.Alpha, c.Delta]);
+        // The finger moved the competency, not the page (#155: the whole page scrolled with the
+        // drag): every move was kept from the browser, and nothing scrolled.
+        const moves = await page.evaluate(() => window.e2eTouchMoves);
+        expect(moves.length).toBeGreaterThan(5);
+        expect(moves.filter((m) => m !== true)).toEqual([]);
+
+        // Nest: Delta dropped onto Bravo.
+        await dragTo(page, c.Delta, { into: c.Bravo }, { touch: true });
+        await expectHierarchy(page, fw.id, names, tree({ Bravo: ['Delta'] }, 'Charlie', 'Alpha'));
+        expect((await storedTree(page, fw.id)).narrows).toEqual([[c.Delta, c.Bravo]]);
+        await expect(caret(page, c.Bravo)).toHaveCount(1);
+        for (const id of Object.values(c)) await expect(nodeLi(page, id)).toHaveCount(1);
         expect(problems(log)).toEqual([]);
     });
 });
