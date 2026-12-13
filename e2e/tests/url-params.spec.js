@@ -1,7 +1,10 @@
-// TEST-CASES.md §15 URL parameters & embedding (URL-01 … URL-06).
-import { test, expect, unique } from '../support/fixtures.js';
+// TEST-CASES.md §15 URL parameters & embedding (URL-01 … URL-07).
+import { test, expect, unique, problems } from '../support/fixtures.js';
 import { CASS_URL } from '../support/env.js';
 import { seedConceptScheme } from '../support/taxonomies.js';
+import {
+    token, seedFramework, waitIndexedCount, waitForSchemata, openFilterAndSort, toggleOption, namedRow, rowOrder,
+} from '../support/frameworks-list.js';
 
 // Query values keep a literal '+' (src/main.js does not decode it to a space) on purpose: embedding
 // hosts may pass unencoded base64. Not tested here.
@@ -372,5 +375,77 @@ test.describe('URL-06 unknown and error routes @P2', () => {
         await page.getByRole('link', { name: /return home/i }).click();
         await expect(page).toHaveURL(/#\/frameworks/, LOAD);
         await expect(page.getByPlaceholder('Search for frameworks...')).toBeVisible();
+    });
+});
+
+// ---------------------------------------------------------------------------------------------
+// URL-07 sortBy= initial sort
+// ---------------------------------------------------------------------------------------------
+
+test.describe('URL-07 sortBy= initial sort @P2', () => {
+    /**
+     * Seeds three frameworks whose name, created and modified orders all differ, owned by otherAccount
+     * (who owns little else, so "Owned by me" keeps the list short; the editor drops the sort while a
+     * search term is set, so the test cannot search for them instead).
+     */
+    async function seedSortable(page) {
+        const t = token('urlsort');
+        const day = (d) => `2025-02-${String(d).padStart(2, '0')}T12:00:00.000Z`;
+        const a = await seedFramework(page, { name: `URL-07 sort A ${t}`, extra: { 'schema:dateCreated': day(2), 'schema:dateModified': day(20) } });
+        const b = await seedFramework(page, { name: `URL-07 sort B ${t}`, extra: { 'schema:dateCreated': day(3), 'schema:dateModified': day(10) } });
+        const c = await seedFramework(page, { name: `URL-07 sort C ${t}`, extra: { 'schema:dateCreated': day(1), 'schema:dateModified': day(25) } });
+        await waitIndexedCount(page, `@type:Framework AND ${t}`, 3);
+        return [a, b, c];
+    }
+
+    /** Opens the frameworks list with the given query parameters, showing only the user's frameworks. */
+    async function openOwnedList(app, page, params, someName) {
+        await app.open('/frameworks', params);
+        await waitForSchemata(page);
+        const panel = await openFilterAndSort(page);
+        await toggleOption(panel, 'ownedByMe');
+        await expect(page.locator('#ownedByMe')).toBeChecked();
+        await namedRow(page, someName);
+        return panel;
+    }
+
+    async function expectOrder(page, expected) {
+        await expect.poll(async () => {
+            const pos = await rowOrder(page, expected);
+            return pos.every((p) => p >= 0) && pos.every((p, i) => i === 0 || p > pos[i - 1]);
+        }).toBe(true);
+    }
+
+    test('URL-07 sortBy=lastEdited and sortBy=dateCreated set the initial sort @P2', async ({ app, page, otherAccount, console }) => {
+        await app.login(otherAccount);
+        const [a, b, c] = await seedSortable(page);
+
+        await openOwnedList(app, page, { sortBy: 'lastEdited' }, c.name);
+        await expect(page.locator('#lastEdited')).toBeChecked();
+        await expectOrder(page, [c.name, a.name, b.name]); // Most recently modified first.
+
+        const panel = await openOwnedList(app, page, { sortBy: 'dateCreated' }, c.name);
+        await expect(page.locator('#dateCreated')).toBeChecked();
+        await expectOrder(page, [b.name, a.name, c.name]); // Newest first.
+
+        // The user can still change it.
+        await toggleOption(panel, 'alphabetical');
+        await expect(page.locator('#alphabetical')).toBeChecked();
+        await expectOrder(page, [a.name, b.name, c.name]);
+        expect(problems(console)).toEqual([]);
+    });
+
+    test('URL-07 an unknown sortBy value is ignored and the list sorts alphabetically @P2', async ({ app, page, otherAccount, console }) => {
+        await app.login(otherAccount);
+        const [a, b, c] = await seedSortable(page);
+
+        await openOwnedList(app, page, { sortBy: 'bogus' }, c.name);
+        await expectOrder(page, [a.name, b.name, c.name]); // Alphabetical is the default.
+        for (const id of ['lastEdited', 'dateCreated']) await expect(page.locator(`#${id}`)).not.toBeChecked();
+
+        // Nor is a name every object inherits (Object.prototype.constructor).
+        await openOwnedList(app, page, { sortBy: 'constructor' }, c.name);
+        await expectOrder(page, [a.name, b.name, c.name]);
+        expect(problems(console)).toEqual([]);
     });
 });

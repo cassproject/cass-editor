@@ -85,8 +85,7 @@
                         value=""
                         id="alphabeticalSort"
                         type="radio"
-                        name="alphabeticalSort"
-                        checked="checked">
+                        name="alphabeticalSort">
                     <label for="alphabeticalSort">
                         Alphabetical
                     </label>
@@ -158,7 +157,8 @@ export default {
     data() {
         return {
             searchTerm: '',
-            basicSort: '',
+            // Start from the stored sort (e.g. from the sortBy URL parameter); this bar offers only these two.
+            basicSort: useAppStore().sortResults.id === 'lastEdited' ? 'lastEdited' : '',
             basicFilter: this.ownedByMe
         };
     },

@@ -484,11 +484,15 @@ export default {
                 this.steps[3].complete = true;
             }
         },
-        sortResults: function() {
-            if (this.sortResults.id === "lastEdited") {
-                this.sortBy = "schema:dateModified";
-            } else {
-                this.sortBy = "name.keyword";
+        sortResults: {
+            // Immediate, so the list matches the search bar, which starts from the stored sort.
+            immediate: true,
+            handler: function() {
+                if (this.sortResults.id === "lastEdited") {
+                    this.sortBy = "schema:dateModified";
+                } else {
+                    this.sortBy = "name.keyword";
+                }
             }
         },
         filteredQuickFilters: function() {
