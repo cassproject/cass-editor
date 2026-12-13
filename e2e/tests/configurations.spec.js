@@ -1,4 +1,4 @@
-// TEST-CASES.md §10 Configurations (CFG-01 … CFG-08).
+// TEST-CASES.md §10 Configurations (CFG-01 … CFG-09).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
 import { cassAtLeast } from '../support/env.js';
@@ -538,9 +538,9 @@ test.describe('Configurations', () => {
         expect(problems(log)).toEqual([]);
     });
 
-    test('CFG-08 detail level information lists the configuration\'s properties @P2', async ({ app, page, account, console: log }) => {
+    test('CFG-09 detail level information lists the configuration\'s properties @P2', async ({ app, page, account, console: log }) => {
         await app.login(account);
-        const name = unique('CFG-08 config');
+        const name = unique('CFG-09 config');
         // Spread the template's properties over the three levels. Only labels and level lists change
         // (a new property would hit the configuration index's field limit before CaSS 1.7.18).
         const { frameworkConfig, competencyConfig } = configurationData({ name });
@@ -565,7 +565,7 @@ test.describe('Configurations', () => {
         relabel(competencyConfig, MARKINGS, 'E2E competency tier two', 'secondary');
         relabel(competencyConfig, CLASSIFICATION, 'E2E competency tier three', 'tertiary');
         const configId = await seedConfiguration(page, { name, overrides: { frameworkConfig, competencyConfig } });
-        const framework = await seedFramework(page, { name: unique('CFG-08 framework'), competencies: ['Detailed'], configuration: configId });
+        const framework = await seedFramework(page, { name: unique('CFG-09 framework'), competencies: ['Detailed'], configuration: configId });
         await openFramework(app, framework.id);
         await expect(toolbarConfig(page)).toContainText(name, { timeout: 30_000 });
 

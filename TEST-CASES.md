@@ -404,7 +404,7 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 - **Expected:** The categories already used in the config are suggested, each
   once; a new category can still be typed.
 
-### CFG-08 — Detail level information (P2)
+### CFG-09 — Detail level information (P2)
 1. Use a config whose framework and competency properties are spread over the
    primary, secondary and tertiary levels (with levels and relationships
    enabled); open a framework using it.
