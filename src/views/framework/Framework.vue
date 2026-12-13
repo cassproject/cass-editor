@@ -10,6 +10,8 @@
             <template #top>
                 <FrameworkEditorToolbar
                     :properties="properties"
+                    :frameworkProfile="frameworkProfile"
+                    :competencyProfile="competencyProfile"
                     @show-export-modal="onOpenExportModal"
                     @change-properties="changeProperties" />
             </template>

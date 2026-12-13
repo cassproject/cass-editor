@@ -7,6 +7,10 @@
             class="framework-content">
             <FrameworkEditorToolbar
                 :properties="properties"
+                :frameworkProfile="progressionModelProfile"
+                :competencyProfile="progressionLevelProfile"
+                frameworkProfileName="Progression model"
+                competencyProfileName="Progression levels"
                 @change-properties="changeProperties"
                 @show-export-modal="onOpenExportModal" />
             <div class="framework-wrapper">
