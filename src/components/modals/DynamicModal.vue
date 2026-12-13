@@ -61,6 +61,7 @@ export default {
         'DeleteConceptSchemeConfirm': defineAsyncComponent(() => import('@/components/modalContent/DeleteConceptSchemeConfirm.vue')),
         'RemoveCompetencyConfirm': defineAsyncComponent(() => import('@/components/modalContent/RemoveCompetencyConfirm.vue')),
         'ExportOptionsModal': defineAsyncComponent(() => import('@/components/modalContent/ExportOptionsModal.vue')),
+        'VersionHistoryModal': defineAsyncComponent(() => import('@/components/modalContent/VersionHistoryModal.vue')),
         'RequiredPropertyModal': defineAsyncComponent(() => import('@/components/modalContent/RequiredPropertyModal.vue')),
         'DuplicateImport': defineAsyncComponent(() => import('@/components/modalContent/DuplicateImport.vue')),
         'ImportError': defineAsyncComponent(() => import('@/components/modalContent/ImportError.vue')),
