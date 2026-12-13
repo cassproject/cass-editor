@@ -191,6 +191,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   enable/disable correctly (they are native buttons; disabled state follows
   clipboard/selection state).
 
+### DND-06 — Drag and drop by touch (P2)
+1. On a touch screen (phone, tablet), tap a competency, then drag it by its
+   handle with a finger to another place, and onto another competency.
+- **Expected:** Same results as DND-01 / DND-02; the finger moves the
+  competency, not the page (the page does not scroll with the drag).
+
 ---
 
 ## 5. Import
