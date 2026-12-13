@@ -1,4 +1,4 @@
-// TEST-CASES.md §10 Configurations (CFG-01 … CFG-07).
+// TEST-CASES.md §10 Configurations (CFG-01 … CFG-08).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
 import { cassAtLeast } from '../support/env.js';
@@ -535,6 +535,72 @@ test.describe('Configurations', () => {
         await expect(modalCategory).toHaveValue('Brand new category');
         await modal.getByRole('button', { name: /cancel/ }).click();
         await expect(modal).toBeHidden();
+        expect(problems(log)).toEqual([]);
+    });
+
+    test('CFG-08 property tables are grouped by display category @P2', async ({ app, page, account, console: log }) => {
+        await app.login(account);
+        const name = unique('CFG-08 config');
+        const prop = propertyName('grouped');
+        // Framework properties in two categories, stored in an order other than the table's (id,
+        // first in the table, is in the second one), plus a custom property.
+        const data = configurationData({ name, frameworkProperties: [{ name: prop, label: 'E2E grouped link' }] });
+        const fc = data.frameworkConfig;
+        fc['@id'].heading = 'Keys';
+        fc['http://schema.org/name'].heading = 'Basics';
+        fc['http://schema.org/description'].heading = 'Basics';
+        fc[CONTEXT + prop].heading = 'Keys';
+        fc.headings = ['Basics', 'Keys'];
+        // Served by the page's searches, never saved: the shared server's configuration index is
+        // near its field limit for custom properties (CFG-04).
+        const config = await page.evaluate((data) => {
+            const c = new schema.Thing();
+            c.copyFrom(data);
+            c.generateId(repo.selectedServer);
+            c.addOwner(EcIdentityManager.default.ids[0].ppk.toPk());
+            return JSON.parse(c.toJson());
+        }, data);
+        await addConfigurationToSearches(page, config);
+        await openConfigurations(app, name);
+        await configRow(configPage(page), name).getByTitle('Manage configuration').click();
+        await expect(nameInput(page)).toHaveValue(name);
+
+        const headers = (section) => page.locator(`#${section} tr.property-category th`);
+        // The properties (first cell) listed under a category's header.
+        const propertiesIn = (section, category) => page.locator(`#${section} tbody`)
+            .filter({ has: page.locator('tr.property-category th', { hasText: new RegExp(`^\\s*${category}\\s*$`) }) })
+            .locator('tr:not(.property-category) > th');
+        const categoryInput = (property) => page.locator('#framework-properties tbody tr')
+            .filter({ has: page.locator('th', { hasText: new RegExp(`^\\s*${property}\\s*$`) }) })
+            .locator('input[type=text]').nth(2);
+
+        // Grouped in the stored order, properties in table order, uncategorized ones last.
+        await expect(headers('framework-properties')).toHaveText(['Basics', 'Keys', 'No category']);
+        await expect(propertiesIn('framework-properties', 'Basics')).toHaveText(['name', 'description']);
+        await expect(propertiesIn('framework-properties', 'Keys')).toHaveText(['id', prop]);
+        await expect(propertiesIn('framework-properties', 'No category')).toHaveText(['classification', 'markings']);
+        // Other tables too: no categories on competency properties, the template's on concepts.
+        await expect(headers('competency-properties')).toHaveText(['No category']);
+        await expect(headers('taxon-properties')).toHaveText(['Keys', 'General', 'Other Labels', 'Documentation', 'Connections']);
+
+        // Changing a category moves the row; an emptied category disappears.
+        await categoryInput('description').fill('Keys');
+        await categoryInput('description').press('Tab');
+        await expect(propertiesIn('framework-properties', 'Keys')).toHaveText(['id', 'description', prop]);
+        await expect(propertiesIn('framework-properties', 'Basics')).toHaveText(['name']);
+        await categoryInput('name').fill('');
+        await categoryInput('name').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'No category']);
+        await expect(propertiesIn('framework-properties', 'No category')).toHaveText(['name', 'classification', 'markings']);
+        // A new category comes after the stored ones, before "No category".
+        await categoryInput('markings').fill('Zeta');
+        await categoryInput('markings').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'Zeta', 'No category']);
+        await expect(propertiesIn('framework-properties', 'Zeta')).toHaveText(['markings']);
+
+        // Cancelled: nothing is saved.
+        await page.getByRole('navigation').getByText('cancel', { exact: true }).click();
+        await expect(configRow(configPage(page), name)).toBeVisible();
         expect(problems(log)).toEqual([]);
     });
 });
