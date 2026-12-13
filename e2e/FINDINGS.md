@@ -50,6 +50,7 @@ passed" — at which point remove the `test.fail()` line.
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
 | Remote CaSS import of a single framework or taxonomy ended on the list instead of showing its preview: shortening the list to the selection cleared the selection, so the next pass dropped the item being imported (IMP-07) | `ImportServer.vue` |
 | Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
+| Paste Text showed the internal status "parseText" while saving | `ImportTabs.vue` |
 
 ## Known bugs (tests marked `test.fail()`)
 

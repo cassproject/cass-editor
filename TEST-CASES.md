@@ -231,8 +231,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 ### IMP-06 — Paste Text import (P2)
 1. "Paste Text" → paste a competency list / tabbed hierarchy → adjust as
    prompted.
-- **Expected:** Live preview builds competencies from the text; "Competency
-  detected" status; import completes.
+2. Open "info"; try to import without a framework name; import.
+- **Expected:** Live preview builds competencies from the text, beside the text
+  box, showing indented lines nested; "info" explains how to nest (1 space per
+  level); import stays disabled until the framework has a name; while saving
+  the status says so ("Saving the framework..."); import completes and opens
+  the new framework in the editor.
 
 ### IMP-07 — Remote server import (P2)
 1. "Remote Server" → enter another CASS endpoint → select frameworks → import.

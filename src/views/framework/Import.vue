@@ -933,7 +933,7 @@
                                     To the right of the text box, you will see a preview of the hierarchy you are creating and can make any needed adjustments before importing.
                                 </li>
                                 <li>
-                                    Once you are done select the import button to complete the immport process and view the framework in the editor.
+                                    Once you are done select the import button to complete the import process and view the framework in the editor.
                                 </li>
                             </ul>
                             <p

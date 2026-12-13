@@ -455,6 +455,62 @@ test('IMP-06 paste text stores names without the indentation @P2', async ({ app,
     ].sort());
 });
 
+test('IMP-06 paste text explains nesting, previews beside the text and shows the save in progress @P2', async ({ app, page, account }) => {
+    // The usability pass of issue #667.
+    const name = unique('Text usability import');
+    const prefix = unique('Usable');
+    await openImport(app, page, account, 'Paste Text');
+    const form = page.locator('#import-from-text');
+    const importButton = form.getByRole('button', { name: /^\s*import\s*$/ });
+    const nameInput = page.getByPlaceholder('Framework Name');
+    const textBox = page.getByPlaceholder('Start typing or paste your text here...');
+
+    // Instructions explain how to nest (in the info panel).
+    await page.locator('#import-from-text h1').getByRole('button', { name: /info/i }).click();
+    const info = page.locator('.cass--right-aside--content');
+    await expect(info).toContainText('1 space indicates one level of indentation in the hierarchy.');
+    await expect(info).toContainText('select the import button to complete the import process and view the framework in the editor');
+
+    // No name, nothing to save: import stays disabled.
+    await textBox.fill([`${prefix} Parent`, ` ${prefix} Child`, `${prefix} Sibling`].join('\n'));
+    await expect(importButton).toBeDisabled();
+    await nameInput.fill('   ');
+    await expect(importButton).toBeDisabled();
+    await nameInput.fill(name);
+    await expect(importButton).toBeEnabled();
+
+    // The preview is to the right of the text box and shows the indentation as nesting.
+    await expect(status(page)).toContainText('3 competencies and 1 relations.', LOADED);
+    const topLevel = (text) => light(page).locator('ul.lode__hierarchy-ul > li').filter({ hasText: `${prefix} ${text}` });
+    await expect(topLevel('Parent').locator('li').filter({ hasText: `${prefix} Child` })).toBeVisible(LOADED);
+    await expect(topLevel('Parent')).toHaveCount(1);
+    await expect(topLevel('Sibling')).toHaveCount(1);
+    await expect(topLevel('Sibling').locator('li')).toHaveCount(0);
+    const textBoxAt = await textBox.boundingBox();
+    const previewAt = await light(page).boundingBox();
+    expect(previewAt.x).toBeGreaterThanOrEqual(textBoxAt.x + textBoxAt.width);
+
+    // While the framework saves, the status says so (not the internal "parseText").
+    let releaseSave;
+    const saveHeld = new Promise((resolve) => { releaseSave = resolve; });
+    await page.route('**/sky/repo/multiPut**', async (route) => {
+        await saveHeld;
+        await route.continue();
+    });
+    await importButton.click();
+    await expect(status(page)).toContainText('Saving the framework...');
+    await expect(status(page)).not.toContainText('parseText');
+    releaseSave();
+
+    // Then the new framework opens in the editor.
+    await expect(page).toHaveURL(/#\/framework\//, { timeout: 60_000 });
+    const id = decodeURIComponent(page.url().split('#/framework/')[1].split('?')[0]);
+    await expect(page.locator('ul.lode__hierarchy-ul li li').filter({ hasText: `${prefix} Child` })).toBeVisible(LOADED);
+    const framework = await app.fetchObject(id);
+    expect(textOf(framework.name)).toBe(name);
+    expect(framework.competency).toHaveLength(3);
+});
+
 test('IMP-06 the text preview offers export, import again and view in editor (known bug: the buttons never appear) @P2', async ({ app, page, account }) => {
     test.fail(true, 'Paste Text reports "<n> competencies and <m> relations." but Hierarchy.vue shows these buttons only for the status "Competency detected"; see e2e/FINDINGS.md');
     const prefix = unique('Text buttons');
