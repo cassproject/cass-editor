@@ -159,14 +159,24 @@ export const cassUtil = {
                 return EcIdentityManager.default.ids[0].ppk.toPk();
             } else return null;
         },
-        buildEcAlignmentsFromRemoteLinkedData(ecrlda) {
-            let ecaa = [];
-            for (let ecrld of ecrlda) {
-                let eca = new EcAlignment();
-                eca.copyFrom(ecrld);
-                ecaa.push(eca);
-            }
-            return ecaa;
+        async buildEcAlignmentsFromRemoteLinkedData(ecrlda) {
+            // Relations of a private framework are stored as encrypted values, which must be
+            // decrypted before they can be upcast. Skip any we cannot read rather than failing
+            // the whole list.
+            let ecaa = await Promise.all(ecrlda.map(async function(ecrld) {
+                try {
+                    if (ecrld == null) return null;
+                    let decrypted = await EcEncryptedValue.fromEncryptedValue(ecrld);
+                    if (decrypted == null) return null;
+                    let eca = new EcAlignment();
+                    eca.copyFrom(decrypted);
+                    return eca;
+                } catch (e) {
+                    appLog("Skipping relation that could not be read as an alignment: " + (ecrld && ecrld.id) + ": " + e);
+                    return null;
+                }
+            }));
+            return ecaa.filter((eca) => eca != null);
         }
     },
     computed: {
