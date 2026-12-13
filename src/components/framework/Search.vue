@@ -127,13 +127,7 @@ export default {
         };
     },
     created: function() {
-        if (this.addingRange.includes("https://schema.cassproject.org/0.4/Competency")) {
-            this.sortBy = "name.keyword";
-        } else {
-            const editorStore = useEditorStore();
-            this.sortBy = editorStore.conceptMode === true || editorStore.progressionMode === true || this.searchType === "Concept" || this.searchType === "ConceptScheme" ? "skos:prefLabel.keyword" : "name.keyword";
-        }
-        
+        // sortBy is set from the stored sort (the sortResults watcher runs immediately).
         useAppStore().setSearchTerm("");
     },
     beforeUnmount: function() {
@@ -326,16 +320,20 @@ export default {
         }
     },
     watch: {
-        sortResults: function() {
-            if (this.sortResults.id === "lastEdited") {
-                this.sortBy = "schema:dateModified";
-                this.displayFirst.splice(0, this.displayFirst.length);
-            } else if (this.addingRange.includes("https://schema.cassproject.org/0.4/Competency")) {
-                this.sortBy = "name.keyword";
-                this.displayFirst.splice(0, this.displayFirst.length);
-            } else {
-                this.sortBy = useEditorStore().conceptMode === true || useEditorStore().progressionMode === true || this.searchType === "Concept" || this.searchType === "ConceptScheme" ? "skos:prefLabel.keyword" : "name.keyword";
-                this.displayFirst.splice(0, this.displayFirst.length);
+        sortResults: {
+            // Immediate, so a sort chosen before the search opened (or by the sortBy URL parameter) applies.
+            immediate: true,
+            handler: function() {
+                if (this.sortResults.id === "lastEdited") {
+                    this.sortBy = "schema:dateModified";
+                    this.displayFirst.splice(0, this.displayFirst.length);
+                } else if (this.addingRange.includes("https://schema.cassproject.org/0.4/Competency")) {
+                    this.sortBy = "name.keyword";
+                    this.displayFirst.splice(0, this.displayFirst.length);
+                } else {
+                    this.sortBy = useEditorStore().conceptMode === true || useEditorStore().progressionMode === true || this.searchType === "Concept" || this.searchType === "ConceptScheme" ? "skos:prefLabel.keyword" : "name.keyword";
+                    this.displayFirst.splice(0, this.displayFirst.length);
+                }
             }
         },
         showMine: function() {

@@ -132,6 +132,12 @@ export default {
                 if (this.queryParams.ownedByMe === "true" || this.queryParams.show === "mine") {
                     useFeaturesEnabledStore().setOwnedByMe(true);
                 }
+                // Initial sort of the frameworks list and search, e.g. sortBy=lastEdited. Values are the ids of the
+                // "Sort by" options in FilterAndSort.vue; any other value keeps the default (alphabetical).
+                const sortOptions = {alphabetical: 'alphabetical', dateCreated: 'created date', lastEdited: 'last modified'};
+                if (Object.prototype.hasOwnProperty.call(sortOptions, this.queryParams.sortBy)) {
+                    useAppStore().setSortResults({id: this.queryParams.sortBy, label: sortOptions[this.queryParams.sortBy]});
+                }
             }
             var r = new EcRepository();
             r.selectedServer = server;

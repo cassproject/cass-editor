@@ -505,6 +505,13 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 - **Expected:** The 404 (NotFound) view renders; `#/403` and `#/500` render
   their views.
 
+### URL-07 — `sortBy=` initial sort (P2)
+1. Open `#/frameworks` with `sortBy=lastEdited`, then with `sortBy=dateCreated`,
+   then with an unknown value (e.g. `sortBy=bogus`).
+- **Expected:** The list is sorted by last modified / created date (newest
+  first) and Filter & sort shows that option selected. An unknown value is
+  ignored: the list is alphabetical (the default) and the page works normally.
+
 ---
 
 ## 16. Plugins (P2)
