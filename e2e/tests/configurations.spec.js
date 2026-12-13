@@ -1,6 +1,7 @@
 // TEST-CASES.md §10 Configurations (CFG-01 … CFG-06).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
+import { cassAtLeast } from '../support/env.js';
 import {
     seedConfiguration, seedFramework, configurationIdsNamed, configRow, openConfigurations,
     browserDefaultId, configurationData, addConfigurationToSearches,
@@ -154,8 +155,8 @@ test.describe('Configurations', () => {
         expect(log.pageErrors).toEqual([]);
     });
 
-    test('CFG-04 a configuration with a custom property stays listed (known bug: CaSS server, the configuration index is at its field limit) @P1', async ({ app, page, account }) => {
-        test.fail(true, 'CaSS saves a configuration with a custom property but its Elasticsearch configuration index (~1000-field limit) rejects it, so search never finds it; a server bug, see e2e/FINDINGS.md');
+    test('CFG-04 a configuration with a custom property stays listed (known bug before CaSS 1.7.18: the configuration index is at its field limit) @P1', async ({ app, page, account }) => {
+        test.fail(!(await cassAtLeast(page.request, '1.7.18')), 'Before CaSS 1.7.18 the server saves a configuration with a custom property but its Elasticsearch configuration index (~1000-field limit) rejects it, so search never finds it; fixed by cassproject/CASS#754, see e2e/FINDINGS.md');
         await app.login(account);
         const name = unique('CFG-04 custom listed');
         const prop = propertyName('fwlisted');
