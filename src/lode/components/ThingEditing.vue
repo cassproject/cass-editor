@@ -426,6 +426,9 @@ export default {
         if (this.obj && this.obj.shortId() === this.changedObject) {
             useEditorStore().setChangedObject(null);
         }
+        if (this.obj && this.obj.shortId && this.obj.shortId() === useEditorStore().newCompetency) {
+            this.focusNewName();
+        }
     },
     beforeUnmount: function() {
         const editorStore = useEditorStore();
@@ -831,6 +834,31 @@ export default {
         }
     },
     methods: {
+        // A new competency is saved with a placeholder name ("New Competency") before
+        // this editor opens. Focus its name box and select the placeholder so the user
+        // can type the real name straight away. The box renders only after the type
+        // schema and the object have loaded, so wait for it (up to a few seconds), and
+        // give up if the user has already moved to another field.
+        focusNewName: function(attempt = 0) {
+            // Stop once this editor has closed (its element left the page).
+            if (!this.$el || !this.$el.isConnected) {
+                return;
+            }
+            const box = this.$el.querySelector('.modal-card-body .lode__name textarea') ||
+                this.$el.querySelector('.modal-card-body textarea');
+            if (box) {
+                const active = document.activeElement;
+                if (active && active !== document.body && this.$el.contains(active) && active !== box) {
+                    return;
+                }
+                box.focus();
+                box.select();
+                return;
+            }
+            if (attempt < 100) {
+                setTimeout(() => this.focusNewName(attempt + 1), 50);
+            }
+        },
         onClickToAddProperty: function() {
             const lodeStore = useLodeStore();
             this.showAddPropertyContent = true;

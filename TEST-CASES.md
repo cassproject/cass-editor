@@ -111,7 +111,9 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. On an owned framework, click "add" → "create new".
 2. Type a name in the textarea, blur, click "done".
 - **Expected:** Competency appears in the hierarchy with its name; item count
-  chip increments; persists after reload.
+  chip increments; persists after reload. When the edit modal opens, the name
+  box has keyboard focus with the "New Competency" placeholder selected, so
+  typing replaces it without clicking or clearing the box first.
 
 ### FW-04 — Add child competency (P1)
 1. Hover an existing competency, use its add/child affordance (or add while a
