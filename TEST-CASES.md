@@ -372,6 +372,12 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 - **Expected:** Delete confirm modal works; a config owned by someone else only
   offers a read-only view (eye button), with no edit or delete.
 
+### CFG-07 — Display category suggestions (P2)
+1. Edit a config → type a display category on one property → open another
+   property's display category (in the table or in "add custom … property").
+- **Expected:** The categories already used in the config are suggested, each
+  once; a new category can still be typed.
+
 ---
 
 ## 11. Assertions

@@ -1,4 +1,4 @@
-// TEST-CASES.md §10 Configurations (CFG-01 … CFG-06).
+// TEST-CASES.md §10 Configurations (CFG-01 … CFG-07).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
 import {
@@ -462,5 +462,48 @@ test.describe('Configurations', () => {
             await expect(notPermitted).toBeVisible({ timeout: 10_000 });
             await expect(notPermitted).toContainText('Log in to access');
         });
+    });
+
+    test('CFG-07 display categories already used are suggested @P2', async ({ app, page, account, console: log }) => {
+        await app.login(account);
+        const name = unique('CFG-07 config');
+        await seedConfiguration(page, { name });
+        await openConfigurations(app, name);
+        await configRow(configPage(page), name).getByTitle('Manage configuration').click();
+        await expect(nameInput(page)).toHaveValue(name);
+
+        // The options of the <datalist> an input suggests from (null without one).
+        const suggestions = (input) => input.evaluate((el) => (el.list ? [...el.list.options].map((o) => o.value) : null));
+        const propertyRow = (section, property) => page.locator(`#${section} tbody tr`)
+            .filter({ has: page.locator('th', { hasText: new RegExp(`^\\s*${property}\\s*$`) }) });
+        // Label, description, display category.
+        const categoryInput = (row) => row.locator('input[type=text]').nth(2);
+        const fwDescription = categoryInput(propertyRow('framework-properties', 'description'));
+        const compDescription = categoryInput(propertyRow('competency-properties', 'description'));
+
+        // The seeded configuration's categories (all on its concept scheme and concept properties),
+        // each once.
+        const seeded = ['Connections', 'Documentation', 'General', 'Keys', 'Other Labels'];
+        await expect.poll(() => suggestions(compDescription)).toEqual(seeded);
+
+        // A category typed on one property is offered on the others...
+        const category = unique('CFG-07 category');
+        await fwDescription.fill(category);
+        await fwDescription.press('Tab');
+        await expect.poll(() => suggestions(compDescription)).toEqual([...seeded, category].sort((a, b) => a.localeCompare(b)));
+        await expect.poll(() => suggestions(fwDescription)).toContain(category);
+
+        // ...including a new custom property (cancelled: nothing is saved).
+        await page.getByText('add custom competency property').click();
+        const modal = activeModal(page);
+        await expect(modal).toContainText('New Competency Property');
+        const modalCategory = modal.locator('.field', { has: page.locator('label', { hasText: 'Display Category' }) }).locator('input');
+        expect(await suggestions(modalCategory)).toContain(category);
+        // Typing a new category is still allowed.
+        await modalCategory.fill('Brand new category');
+        await expect(modalCategory).toHaveValue('Brand new category');
+        await modal.getByRole('button', { name: /cancel/ }).click();
+        await expect(modal).toBeHidden();
+        expect(problems(log)).toEqual([]);
     });
 });
