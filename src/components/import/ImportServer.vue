@@ -1134,10 +1134,15 @@ export default {
         // not be deep: a deep watcher also fires when the `selectedFrameworks`
         // watcher toggles each item's `.checked`, which then clears the selection —
         // a feedback loop that unchecked every box, so imports saved nothing.
+        // An import also shortens the list (it drops what was not selected); keep
+        // the selection then, or the next pass drops the item being imported too
+        // and a single import ends on the list instead of its preview.
         'cassFrameworks.length': function() {
+            if (this.importTransition === 'importingCassFrameworks') return;
             this.selectedFrameworks.splice(0, this.selectedFrameworks.length);
         },
         'cassTaxonomies.length': function() {
+            if (this.importTransition === 'importingCassFrameworks') return;
             this.selectedTaxonomies.splice(0, this.selectedTaxonomies.length);
         }
     }

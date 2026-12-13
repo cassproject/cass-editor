@@ -236,8 +236,10 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 
 ### IMP-07 — Remote server import (P2)
 1. "Remote Server" → enter another CASS endpoint → select frameworks → import.
-- **Expected:** Remote list loads, selected frameworks copy to the local
-  server, progress and completion are reported.
+2. Repeat for taxonomies (import with `?concepts=true`).
+- **Expected:** Remote list loads, selected frameworks (or taxonomies, with
+  their concepts) copy to the local server, progress and completion are
+  reported; importing a single one shows its preview.
 
 ### IMP-08 — Cancel / import again (P2)
 1. During or after an import, use "cancel" and "import again".

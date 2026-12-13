@@ -7,6 +7,7 @@ import { CASS_URL } from '../support/env.js';
 import {
     serveSchemas, serveJson, proxyCass, remoteIdOf, ctdlAsnGraph, chooseTab, uploadFile, writeFixture, fromTemplate, search, textOf, newUuid,
 } from '../support/import.js';
+import { seedConceptScheme, langValue, idList } from '../support/taxonomies.js';
 
 // The preview shows a placeholder until every node is fetched from CaSS; with other suites using the same
 // server that took over 60s at times (and imports or error lists can take as long).
@@ -498,7 +499,7 @@ test.describe('IMP-07 remote server import @P2', () => {
     }
 
     test('IMP-07 frameworks copy from another CaSS server @P2', async ({ app, page, account }) => {
-        // The preview / completion screen is missing: see the known-bug test 'IMP-07 importing one framework shows its preview'.
+        // The preview that follows is checked in 'IMP-07 importing one framework shows its preview'.
         const { name, seeded, remoteId } = await importOneRemote(app, page, account);
 
         // A copy under the remote ids, now owned by the user; the original is untouched.
@@ -512,12 +513,56 @@ test.describe('IMP-07 remote server import @P2', () => {
         expect((await app.fetchObject(seeded.id)).owner).toEqual([seeded.ownerPem]);
     });
 
-    test('IMP-07 importing one framework shows its preview (known bug: the import ends on the frameworks list) @P2', async ({ app, page, account }) => {
-        test.fail(true, 'ImportServer.vue watchers clear the selection while importing, so a single selected framework never reaches importSuccess and no preview is shown; see e2e/FINDINGS.md');
+    test('IMP-07 importing one framework shows its preview @P2', async ({ app, page, account }) => {
+        // ImportServer.vue used to clear the selection while importing, so a single framework
+        // ended on the frameworks list instead (e2e/FINDINGS.md).
         const { name, seeded, remoteId } = await importOneRemote(app, page, account);
         // The copy is saved; the preview of it should follow.
         await expect(preview(page).getByText(name).first()).toBeVisible({ timeout: 30_000 });
         await expect(node(preview(page), remoteId(seeded.competencies['Remote B.1']), remoteId(seeded.competencies['Remote B']))).toBeVisible();
+    });
+
+    test('IMP-07 a taxonomy copies from another CaSS server and shows its preview @P2', async ({ app, page, account }) => {
+        // Issue #1269: taxonomies (concept schemes) import with the Remote Server option too.
+        await app.login(account, '/import', { concepts: 'true' });
+        const name = unique('Remote taxonomy');
+        const seeded = await seedConceptScheme(app, { name, concepts: ['Remote concept A', { name: 'Remote concept B', children: ['Remote concept B.1'] }] });
+        await waitIndexed(app, seeded.id);
+        await offline(page);
+        await proxyCass(page, REMOTE, CASS_URL);
+        const remoteId = (id) => remoteIdOf(id, REMOTE, CASS_URL);
+
+        await chooseTab(page, 'Remote Server');
+        await expect(page.getByRole('heading', { name: /Import a taxonomy/i })).toBeVisible();
+        // CASE servers hold frameworks only.
+        await expect(page.getByRole('button', { name: /connect to CASE endpoint/i })).toHaveCount(0);
+        await page.locator('.remote-server input[type=url]').fill(REMOTE);
+        await page.getByRole('button', { name: /connect to CaSS endpoint/i }).click();
+        await expect(page.getByText('Found Taxonomies')).toBeVisible({ timeout: 60_000 });
+        await expect(status(page)).toContainText(/\d+ taxonomies detected\./);
+        const list = page.locator('.cass__import--frameworks select[multiple]');
+        const option = list.locator(`option[value^="${remoteId(seeded.id)}"]`);
+        await expect(option).toHaveCount(1);
+        await expect(option).toHaveText(name);
+        await list.selectOption(await option.getAttribute('value'));
+        await button(page.locator('.cass__import--cass'), 'Import').click();
+
+        // The copy, with its concepts, is saved under the remote ids and owned by the user.
+        await expect.poll(() => app.fetchObject(remoteId(seeded.id)), { timeout: 60_000 }).not.toBeNull();
+        const copy = await app.fetchObject(remoteId(seeded.id));
+        expect(langValue(copy['dcterms:title'])).toBe(name);
+        expect(copy.owner).toEqual([await app.publicKey()]);
+        expect(idList(copy['skos:hasTopConcept']).sort()).toEqual([seeded.concepts['Remote concept A'], seeded.concepts['Remote concept B']].map(remoteId).sort());
+        await expect.poll(() => app.fetchObject(remoteId(seeded.concepts['Remote concept B.1'])), { timeout: 30_000 }).not.toBeNull();
+        const child = await app.fetchObject(remoteId(seeded.concepts['Remote concept B.1']));
+        expect(langValue(child['skos:prefLabel'])).toBe('Remote concept B.1');
+        expect(idList(child['skos:broader'])).toEqual([remoteId(seeded.concepts['Remote concept B'])]);
+        expect(child.owner).toEqual([await app.publicKey()]);
+
+        // The preview of the imported taxonomy follows.
+        await expect(status(page)).toContainText('Import finished.', { timeout: 30_000 });
+        await expect(preview(page).getByText(name).first()).toBeVisible(LOADED);
+        await expect(preview(page).locator(`li[id="${remoteId(seeded.concepts['Remote concept B'])}"] li[id="${remoteId(seeded.concepts['Remote concept B.1'])}"]`)).toBeVisible(LOADED);
     });
 
     test('IMP-07 a CASE server lists its frameworks @P2', async ({ app, page, account }) => {

@@ -48,6 +48,8 @@ passed" — at which point remove the `test.fail()` line.
 | The configuration list showed only the first page (~50) | `mixins/configuration.js` |
 | A concept-scheme highlight deep link referenced an undefined variable | `ConceptScheme.vue` |
 | `npm run lint` reported 199 errors | autofixed (mostly `DirectoryList.vue` indentation) |
+| Remote CaSS import of a single framework or taxonomy ended on the list instead of showing its preview: shortening the list to the selection cleared the selection, so the next pass dropped the item being imported (IMP-07) | `ImportServer.vue` |
+| Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
 
 ## Known bugs (tests marked `test.fail()`)
 
@@ -61,7 +63,6 @@ passed" — at which point remove the `test.fail()` line.
 | DND-04 | Shift+ArrowLeft un-nests to one place above the last item |
 | IMP-05 | The detected format is not shown, only counts |
 | IMP-06 | Paste Text's status no longer matches the string `Hierarchy.vue` checks, so export / import again / view in editor never appear |
-| IMP-07 | Remote CaSS import of a single framework never shows the preview |
 | TAX-01, PROG-01 | Concept/progression drag and drop: moving up lands wrong (`v-model` on a read-only computed); dropping a top-level level on the title duplicates it; the first drag in a page session throws while `HierarchyNode` lazy-loads. Not reproduced on demand: progression-model field edits are sometimes lost (the test re-enters them until saved) |
 | DIR-04 | Deleting a directory leaves its frameworks behind, still pointing at it |
 | CFG-06 | The ConfigurationNotPermitted modal never shows on the framework page |
