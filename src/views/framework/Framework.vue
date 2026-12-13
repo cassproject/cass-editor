@@ -172,6 +172,10 @@ import {mapState} from 'pinia';
 import {useEditorStore} from '@/stores/editor';
 import {useAppStore} from '@/stores/app';
 
+// Resource alignment types ("<type> (resource)") offered when no configuration applies: the ones a
+// new configuration turns on by default (src/mixins/configuration.js).
+const DEFAULT_RESOURCE_ALIGNMENT_TYPES = ["teaches", "assesses", "requires", "desires"];
+
 export default {
     name: "Framework",
     props: {
@@ -453,38 +457,10 @@ export default {
                         }
                     }
                 }
+                // eslint-disable-next-line vue/no-side-effects-in-computed-properties
+                this.configHasAlignments = !!this.config.alignConfig;
                 if (this.config.alignConfig) {
-                    // eslint-disable-next-line vue/no-side-effects-in-computed-properties
-                    this.configHasAlignments = true;
-                    var keys = EcObject.keys(this.config.alignConfig);
-                    for (let i = 0; i < this.config.alignConfig.length; i++) {
-                        let key = this.config.alignConfig[i] + " (resource)";
-                        let me = this;
-                        profile["tertiaryProperties"].push(key);
-                        profile[key] = {};
-                        profile[key]["@id"] = key;
-                        profile[key]["@type"] = ["http://www.w3.org/2000/01/rdf-schema#Property"];
-                        profile[key]["http://schema.org/rangeIncludes"] = [{"@id": "http://schema.org/URL"}];
-                        profile[key]["http://www.w3.org/2000/01/rdf-schema#label"] = [{"@language": "en", "@value": key}];
-                        profile[key]["http://www.w3.org/2000/01/rdf-schema#comment"] = [{"@language": "en", "@value": key}];
-                        profile[key]["valuesIndexed"] = function() {
-                            return me.alignments[key]; 
-                        };
-                        profile[key]["remove"] = function(competency, id) {
-                            return me.removeResourceAlignment(id); 
-                        };
-                        profile[key]["add"] = function(selectedCompetencyId, values) {
-                            return me.addResourceAlignments(selectedCompetencyId, key, values); 
-                        };
-                        profile[key]["save"] = function() {};
-                        profile[key]["update"] = function(value) {
-                            return me.updateResourceAlignments(key, value); 
-                        };
-                        if (relationshipsHeading) {
-                            profile[key]["heading"] = relationshipsHeading;
-                        }
-                        profile[key]["resource"] = true;
-                    }
+                    this.addResourceAlignmentProperties(profile, this.config.alignConfig, relationshipsHeading);
                 }
                 return profile;
             }
@@ -492,7 +468,7 @@ export default {
                 return this.profileOverride;
             } else {
                 var me = this;
-                return {
+                var defaultProfile = {
                     "http://schema.org/name": {
                         "@id": "http://schema.org/name",
                         "@type": ["http://www.w3.org/2000/01/rdf-schema#Property"],
@@ -796,6 +772,11 @@ export default {
                         "isRequiredBy"
                     ]
                 };
+                // Without a configuration, offer the resource alignments a new configuration has (#723).
+                // eslint-disable-next-line vue/no-side-effects-in-computed-properties
+                this.configHasAlignments = true;
+                this.addResourceAlignmentProperties(defaultProfile, DEFAULT_RESOURCE_ALIGNMENT_TYPES, "Connections");
+                return defaultProfile;
             }
         },
         defaultFrameworkConfiguration: function() {
@@ -914,6 +895,40 @@ export default {
         }
     },
     methods: {
+        /**
+         * Adds a "<type> (resource)" property to a competency profile for each alignment type: the
+         * CreativeWorks whose educationalAlignment targets the competency with that type.
+         */
+        addResourceAlignmentProperties: function(profile, alignmentTypes, heading) {
+            let me = this;
+            for (let i = 0; i < alignmentTypes.length; i++) {
+                let key = alignmentTypes[i] + " (resource)";
+                profile["tertiaryProperties"].push(key);
+                profile[key] = {};
+                profile[key]["@id"] = key;
+                profile[key]["@type"] = ["http://www.w3.org/2000/01/rdf-schema#Property"];
+                profile[key]["http://schema.org/rangeIncludes"] = [{"@id": "http://schema.org/URL"}];
+                profile[key]["http://www.w3.org/2000/01/rdf-schema#label"] = [{"@language": "en", "@value": key}];
+                profile[key]["http://www.w3.org/2000/01/rdf-schema#comment"] = [{"@language": "en", "@value": key}];
+                profile[key]["valuesIndexed"] = function() {
+                    return me.alignments[key];
+                };
+                profile[key]["remove"] = function(competency, id) {
+                    return me.removeResourceAlignment(id);
+                };
+                profile[key]["add"] = function(selectedCompetencyId, values) {
+                    return me.addResourceAlignments(selectedCompetencyId, key, values);
+                };
+                profile[key]["save"] = function() {};
+                profile[key]["update"] = function(value) {
+                    return me.updateResourceAlignments(key, value);
+                };
+                if (heading) {
+                    profile[key]["heading"] = heading;
+                }
+                profile[key]["resource"] = true;
+            }
+        },
         handleDoneLoading: function() {
             appLog("done loading");
             this.hierarchyIsdoneLoading = true;
