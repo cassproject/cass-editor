@@ -54,6 +54,7 @@ passed" — at which point remove the `test.fail()` line.
 | Importing a single taxonomy from a remote CaSS threw (`queryParams` is not mapped in `ImportServer.vue`) | `mixins/import.js` `importSuccess` |
 | Paste Text showed the internal status "parseText" while saving | `ImportTabs.vue` |
 | A type schema needed before the startup preload of the app's own copy finished was fetched from schema.cassproject.org directly (up to ~160 times per page), so rows rendered meanwhile stayed nameless offline (#979) | `stores/lode.js` `loadSchema`, used by `App.vue`, `Thing.vue`, `ThingEditing.vue` |
+| Opening a large framework sent every CaSS request at once (272 in flight for a 300-competency framework), and very large ones failed for lack of browser resources: `main.js` capped fetches at 10 only after `import 'cassproject'`, whose `EcRemote` had already kept the original `fetch`. The cap is now a FIFO queue installed before anything loads cassproject (REG-05, #771) | `installFetchQueue.js`, `utils/fetchQueue.js`, `main.js` |
 
 ## Known bugs (tests marked `test.fail()`)
 
@@ -72,7 +73,6 @@ passed" — at which point remove the `test.fail()` line.
 | CFG-01 | One configuration without `frameworkConfig["@id"]` crashes the Configurations page |
 | URL-05 | `#/framework/<id>?highlightCompetency=` (query after the `#`) highlights nothing |
 | URL-06 | Unknown routes redirect to the 403 view instead of the 404 view |
-| REG-05 | `src/main.js` caps fetches in flight at 10, but wraps `globalThis.fetch` after `import 'cassproject'`, whose `EcRemote` has already kept the original `fetch`: no CaSS request is capped. Opening a 300-competency framework sends its 270 relation requests at once (#771) |
 
 Seen but not reproduced on demand: double-clicking a directory row sometimes leaves the list on
 #/frameworks while it refreshes (2 of ~25 tries, no errors; the tests retry the double-click).

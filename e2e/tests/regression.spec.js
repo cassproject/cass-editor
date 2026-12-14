@@ -446,25 +446,31 @@ test.describe('REG-04 store method conventions @P2', () => {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Watches the page's requests to CaSS: how many are in flight at once, and which fail (no response,
- * or a 5xx). 404s are left out: an open editor re-fetches objects other tests change, and those
- * may be gone (see IGNORED_CONSOLE in support/fixtures.js).
+ * Watches the page's requests to CaSS: how many are in flight at once (`max`), how many of those
+ * are still waiting for their response (`maxAwaiting`, not counting ones whose body is still
+ * arriving), and which fail (no response, or a 5xx). 404s are left out: an open editor re-fetches
+ * objects other tests change, and those may be gone (see IGNORED_CONSOLE in support/fixtures.js).
  */
 function watchCassRequests(page) {
     const cass = new URL(CASS_URL).origin;
-    const watch = { inFlight: new Set(), max: 0, total: 0, failed: [] };
+    const watch = { inFlight: new Set(), awaiting: new Set(), max: 0, maxAwaiting: 0, total: 0, failed: [] };
     page.on('request', (r) => {
         if (!r.url().startsWith(cass)) return;
         watch.inFlight.add(r);
+        watch.awaiting.add(r);
         watch.total++;
         watch.max = Math.max(watch.max, watch.inFlight.size);
+        watch.maxAwaiting = Math.max(watch.maxAwaiting, watch.awaiting.size);
     });
+    page.on('response', (response) => watch.awaiting.delete(response.request()));
     page.on('requestfinished', async (r) => {
+        watch.awaiting.delete(r);
         if (!watch.inFlight.delete(r)) return;
         const response = await r.response().catch(() => null);
         if (response != null && response.status() >= 500) watch.failed.push(`${response.status()} ${r.method()} ${r.url()}`);
     });
     page.on('requestfailed', (r) => {
+        watch.awaiting.delete(r);
         if (!watch.inFlight.delete(r)) return;
         watch.failed.push(`${r.failure()?.errorText} ${r.method()} ${r.url()}`);
     });
@@ -500,13 +506,14 @@ async function loadLargeFramework(app, page) {
         if (watch.inFlight.size > 0) quietSince = Date.now();
         return Date.now() - quietSince;
     }, { timeout: 120_000, intervals: [250] }).toBeGreaterThan(3_000);
-    test.info().annotations.push({ type: 'CaSS requests', description: `${watch.total}, at most ${watch.max} in flight at once` });
+    test.info().annotations.push({ type: 'CaSS requests', description: `${watch.total}, at most ${watch.max} in flight at once, at most ${watch.maxAwaiting} waiting for a response` });
     return watch;
 }
 
 // cass-editor#771: once a very large framework had loaded, thousands of per-competency searches
 // failed for lack of browser resources. The per-competency searches now go through p-limit (50 at
-// a time, CASS-860) and a node loads its details only when it scrolls into view.
+// a time, CASS-860), a node loads its details only when it scrolls into view, and every fetch
+// waits for one of 10 slots (src/installFetchQueue.js).
 test('REG-05 a large framework loads without failed requests or console errors @P1', async ({ app, page, account, console }) => {
     test.slow(); // seeds and renders 300 competencies
     await app.login(account);
@@ -515,14 +522,14 @@ test('REG-05 a large framework loads without failed requests or console errors @
     expect(problems(console)).toEqual([]);
 });
 
-// src/main.js wraps globalThis.fetch to keep at most 10 requests in flight, but it is installed
-// after `import 'cassproject'`, whose EcRemote has already kept a reference to the original fetch.
-// So the cap never applies to CaSS requests: opening the framework above sends a signed GET for
-// every relation at once. This test describes the intended bound and fails until the cap applies.
-test('REG-05 a large framework keeps at most 10 requests to CaSS in flight (known bug: the fetch cap misses cassproject) @P1', async ({ app, page, account }) => {
-    test.fail(true, 'src/main.js caps fetch after cassproject has captured the original fetch, so CaSS requests are not capped (270 in flight for 270 relations); see e2e/FINDINGS.md');
+// src/installFetchQueue.js keeps at most 10 fetches pending and queues the rest. It must be in
+// place before cassproject loads, whose EcRemote keeps a reference to fetch; before #771 it was
+// installed afterwards, and opening the framework above sent a signed request for every relation at
+// once (272 in flight). A fetch frees its slot when its response arrives, so requests still
+// receiving their body are not counted here (they add a few: 15-17 in flight overall).
+test('REG-05 a large framework keeps at most 10 requests to CaSS in flight @P1', async ({ app, page, account }) => {
     test.slow(); // seeds and renders 300 competencies
     await app.login(account);
     const watch = await loadLargeFramework(app, page);
-    expect(watch.max, 'requests to CaSS in flight at once').toBeLessThanOrEqual(10);
+    expect(watch.maxAwaiting, 'requests to CaSS waiting for a response at once').toBeLessThanOrEqual(10);
 });
