@@ -35,35 +35,39 @@ export function createQueuedFetch(baseFetch, maxInFlight) {
 
     // `init = undefined` keeps fetch's length of 1.
     return function fetch(input, init = undefined) {
-        return acquire().then(() => {
-            let started;
+        // A baseFetch that throws instead of rejecting still releases its slot: the throw rejects
+        // the async function's promise, and finally runs either way.
+        return acquire().then(async() => {
             try {
-                started = Promise.resolve(baseFetch(input, init));
-            } catch (e) {
-                started = Promise.reject(e);
+                return await baseFetch(input, init);
+            } finally {
+                release();
             }
-            return started.finally(release);
         });
     };
 }
 
 /**
  * Drops header values the platform fetch rejects or does not need: cassproject sometimes passes
- * `headers: null`, which fetch rejects with a TypeError, and `headers: {}`. Changes `init` in place
- * and returns it.
+ * `headers: null`, which fetch rejects with a TypeError, and `headers: {}`. Returns a copy of
+ * `init` without them, or `init` itself when there is nothing to drop.
  *
  * @param {RequestInit|undefined} init
  * @returns {RequestInit|undefined}
  */
 export function dropEmptyHeaders(init) {
-    if (init == null || typeof init !== 'object') {
+    if (init == null || typeof init !== 'object' || !isEmptyHeaders(init.headers)) {
         return init;
     }
-    const {headers} = init;
+    const rest = {...init};
+    delete rest.headers;
+    return rest;
+}
+
+// True for `null` and for a plain object with no keys; false for undefined, Headers and the rest.
+function isEmptyHeaders(headers) {
     if (headers === null) {
-        delete init.headers;
-    } else if (headers != null && Object.getPrototypeOf(headers) === Object.prototype && Object.keys(headers).length === 0) {
-        delete init.headers;
+        return true;
     }
-    return init;
+    return headers != null && Object.getPrototypeOf(headers) === Object.prototype && Object.keys(headers).length === 0;
 }
