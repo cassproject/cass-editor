@@ -186,10 +186,7 @@ export default {
                 const id = EcRemoteLinkedData.trimVersionFromUrl(this.objectId);
                 // Null when CaSS has no version this user may read.
                 const found = await EcRepository.history(id, window.repo);
-                const versions = [];
-                for (const version of found || []) {
-                    versions.push(await this.describe(version));
-                }
+                const versions = await Promise.all((found || []).map((version) => this.describe(version)));
                 // Newest first; versions without a known time go last.
                 versions.sort((a, b) => (b.time ?? -Infinity) - (a.time ?? -Infinity));
                 if (request !== this.requestCounter) return;
@@ -229,7 +226,7 @@ export default {
                 unreadable: unreadable,
                 name: this.displayString(obj.name),
                 description: this.displayString(obj.description),
-                competencies: obj.competency == null ? [] : [].concat(obj.competency)
+                competencies: obj.competency == null ? [] : [obj.competency].flat()
             };
         },
         displayString(value) {

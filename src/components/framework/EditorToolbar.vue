@@ -96,15 +96,16 @@
                                 <i class="fas fa-undo-alt " />
                             </span>
                         </div>
-                        <div
+                        <button
                             v-if="showVersions"
+                            type="button"
                             title="View version history"
                             @click="useAppStore().openRightAside('Versions')"
                             class="button is-text  has-text-dark">
                             <span class="icon">
                                 <i class="fas fa-history" />
                             </span>
-                        </div>
+                        </button>
                     </div>
                 </div>
                 <div

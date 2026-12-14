@@ -239,7 +239,7 @@
                     <!-- version history (read-only) -->
                     <div
                         v-if="!isSearching && shortType === 'Competency' && !newFramework"
-                        @click.stop="showModal('versions')"
+                        @click.stop="openVersionHistory"
                         title="View version history"
                         class="button is-outlined is-info">
                         <span class="is-small icon">
@@ -1042,6 +1042,14 @@ export default {
         Do not use plugin modal anymore, this has been updated for
         template based modals
         */
+        openVersionHistory() {
+            useAppStore().openModal({
+                title: 'Version history',
+                component: 'VersionHistoryModal',
+                objectId: this.obj.shortId(),
+                objectType: this.shortType
+            });
+        },
         showModal(val) {
             const appStore = useAppStore();
             const editorStore = useEditorStore();
@@ -1071,14 +1079,6 @@ export default {
                 if (val === 'export') {
                     editorStore.setItemToExport(this.obj);
                     appStore.openModal({title: 'Export ' + this.shortType, component: 'ExportOptionsModal'});
-                }
-                if (val === 'versions') {
-                    appStore.openModal({
-                        title: 'Version history',
-                        component: 'VersionHistoryModal',
-                        objectId: this.obj.shortId(),
-                        objectType: this.shortType
-                    });
                 }
             }
         },
