@@ -1,4 +1,4 @@
-// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-11).
+// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-13).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -728,6 +728,114 @@ test.describe('Framework viewing & editing', () => {
             await expect(page.locator('.lode__hierarchy').getByText('Not mine').first()).toBeVisible();
             await expect(hierarchyButtons(page).locator('button')).toHaveCount(0);
             await expect(page.locator('.lode__hierarchy input[type=checkbox]')).toHaveCount(0);
+        });
+    });
+
+    test.describe('FW-13 version history @P2', () => {
+        /** The framework's version history, in the right aside. */
+        const versionsPanel = (page) => page.locator('#right-side-bar__versions');
+        const versionItems = (scope) => scope.locator('.version-history__item');
+        const DATE = /[A-Z][a-z]{2} \d{1,2}, \d{4} \d{1,2}:\d{2}:\d{2} [AP]M/;
+
+        async function openHistory(page) {
+            await toolbar(page).locator('[title="View version history"]').click();
+            await expect(page.locator('#right-side-bar .cass--right-aside--title')).toContainText('Version history');
+            await expect(versionsPanel(page)).toBeVisible();
+        }
+
+        /** Saves a framework again as its owner with a new name, which stores a new version in CaSS. */
+        const saveWithName = (page, id, name) => page.evaluate(async ({ id, name }) => {
+            const f = new EcFramework();
+            f.copyFrom(JSON.parse((await EcRepository.get(id)).toJson()));
+            f.setName(name);
+            await repo.saveTo(f);
+        }, { id, name });
+
+        test('lists the versions newest first and shows what an older one stored', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-13 old name'), description: 'First description', competencies: ['Kept'] });
+            const newName = unique('FW-13 new name');
+            await saveWithName(page, fw.id, newName);
+            await expect.poll(async () => text((await app.fetchObject(fw.id))?.name)).toBe(newName);
+            await openFramework(app, page, { ...fw, name: newName });
+
+            await openHistory(page);
+            const items = versionItems(versionsPanel(page));
+            await expect(items).toHaveCount(2);
+            await expect(versionsPanel(page)).toContainText('2 saved versions');
+            await expect(items.nth(0)).toContainText(newName);
+            await expect(items.nth(0)).toContainText('latest');
+            await expect(items.nth(0).locator('.version-history__date')).toHaveText(DATE);
+            await expect(items.nth(1)).toContainText(fw.name);
+            await expect(items.nth(1)).not.toContainText('latest');
+            await expect(items.nth(1).locator('.version-history__date')).toHaveText(DATE);
+
+            // The older version: what it stored.
+            await items.nth(1).locator('.version-history__item-toggle').click();
+            const detail = items.nth(1).locator('.version-history__detail');
+            await expect(detail.locator('.version-history__name')).toHaveText(fw.name);
+            await expect(detail.locator('.version-history__description')).toHaveText('First description');
+            await expect(detail).toContainText('Competencies (1)');
+            await expect(detail.locator('.version-history__competencies li')).toHaveText([fw.competencies.Kept]);
+            await expect(items.nth(0).locator('.version-history__detail')).toHaveCount(0);
+
+            // Viewing changes nothing.
+            expect(text((await app.fetchObject(fw.id)).name)).toBe(newName);
+        });
+
+        test('a framework saved once, and a history request that fails', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-13 single'), competencies: ['Only'] });
+            await openFramework(app, page, fw);
+
+            await openHistory(page);
+            await expect(versionItems(versionsPanel(page))).toHaveCount(1);
+            await expect(versionsPanel(page)).toContainText('This is the only saved version of this framework.');
+            await expect(versionItems(versionsPanel(page)).first()).toContainText(fw.name);
+
+            // The server fails the history request.
+            const historyRequest = (url) => url.search.includes('history=true');
+            await page.route(historyRequest, (route) => route.fulfill({ status: 500, body: 'History is unavailable' }));
+            await versionsPanel(page).locator('[title="Reload version history"]').click();
+            const alert = versionsPanel(page).getByRole('alert');
+            await expect(alert).toContainText('Could not load the version history.');
+            await expect(versionItems(versionsPanel(page))).toHaveCount(0);
+
+            await page.unroute(historyRequest);
+            await alert.getByRole('button', { name: 'Try again' }).click();
+            await expect(versionItems(versionsPanel(page))).toHaveCount(1);
+            await expect(alert).toHaveCount(0);
+        });
+
+        test('a competency\'s history opens from its edit modal', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-13 competency'), competencies: ['Original competency'] });
+            const id = fw.competencies['Original competency'];
+            await openFramework(app, page, fw);
+
+            await editCompetency(page, id);
+            const name = unique('FW-13 renamed competency');
+            await setName(page, name);
+            await done(page);
+            await expect.poll(async () => text((await app.fetchObject(id))?.name)).toBe(name);
+
+            await editCompetency(page, id);
+            await editor(page).locator('[title="View version history"]').click();
+            const modal = dialog(page, 'Version history');
+            await expect(modal).toBeVisible();
+            const items = versionItems(modal);
+            await expect.poll(() => items.count()).toBeGreaterThanOrEqual(2);
+            await expect(items.first()).toContainText(name);
+            await expect(items.first()).toContainText('latest');
+            await expect(items.last()).toContainText('Original competency');
+            await items.last().locator('.version-history__item-toggle').click();
+            await expect(items.last().locator('.version-history__name')).toHaveText('Original competency');
+            // A competency has no competency list.
+            await expect(items.last().locator('.version-history__detail')).not.toContainText('Competencies (');
+
+            await modal.getByRole('button', { name: 'Close', exact: true }).click();
+            await expect(modal).toHaveCount(0);
+            await expect(editor(page)).toBeVisible();
         });
     });
 });
