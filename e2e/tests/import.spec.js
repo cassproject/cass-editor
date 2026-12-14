@@ -371,6 +371,77 @@ test.describe('IMP-05 import CTDL-ASN / ASN / CASE files @P1', () => {
         expect(framework.owner).toContain(await app.publicKey());
     });
 
+    test('IMP-05 ASN JSON keeps the ASN fields (#716) @P1', async ({ app, page, account }, testInfo) => {
+        // Modelled on the ASN export attached to #716: the import used to keep only the name, description and id.
+        const name = unique('ASN fields');
+        const prefix = unique('ASNF');
+        const id = newUuid();
+        const asn = (key) => `https://example.org/asn/${id}/${key}`;
+        const file = writeFixture(testInfo, 'asn.json', fromTemplate('asn-fields.json', { id, name, prefix }));
+        await openImport(app, page, account, 'File Import');
+        // Education levels and subjects are purl.org URIs; nothing may be fetched from the internet.
+        await page.route(/^https?:\/\/(purl\.org|id\.loc\.gov)\//, (route) => route.fulfill({ status: 404, body: 'not found' }));
+        await uploadFile(page, file);
+        await expect(page.locator('#import-status')).toContainText('1 Framework and 2 Competencies Detected.');
+        await button(page.locator('#import-from-file'), 'Import').click();
+        await expect(status(page).getByText('Import success, 2 competencies ready to edit.')).toBeVisible({ timeout: 60_000 });
+        await expect(node(preview(page), asn('S2'), asn('S1'))).toBeVisible(LOADED);
+
+        const levels = ['AdultEducation', 'VocationalTraining'].map((l) => `http://purl.org/ASN/scheme/ASNEducationLevel/${l}`);
+        const framework = await app.fetchObject(asn('D1'));
+        expect(framework).toMatchObject({
+            'name': name,
+            'description': 'An ASN framework with the fields ASN exports carry.',
+            'ceasn:educationLevelType': levels,
+            'schema:inLanguage': 'en',
+            'ceasn:publisherName': 'E2E Publisher',
+            'schema:author': 'E2E Editorial Board',
+            'schema:keywords': ['Linked Data', 'Resource Description Framework (RDF)'],
+            'ceasn:publicationStatusType': 'https://credreg.net/ctdlasn/vocabs/publicationStatus/Published',
+            'schema:copyrightHolder': 'E2E Rights Holder',
+            'schema:copyrightYear': '2016',
+            'schema:license': 'http://creativecommons.org/licenses/by/4.0/',
+            'dcterms:subject': 'http://purl.org/ASN/scheme/ASNTopic/technology',
+            'asn:jurisdiction': 'http://purl.org/ASN/scheme/ASNJurisdiction/DCMI',
+        });
+        expect(framework.owner).toContain(await app.publicKey());
+        expect(await relationsOf(app, framework)).toEqual([`${asn('S2')} -> ${asn('S1')} (narrows)`]);
+        const competency = await app.fetchObject(asn('S2'));
+        expect(competency).toMatchObject({
+            'name': `${prefix} Knows the subject-predicate-object structure of a triple.`,
+            'description': 'I.e., understands that an RDF graph is a set of triples.',
+            'ceasn:codedNotation': `${prefix}-1.1`,
+            'ceasn:competencyLabel': 'Competency',
+            'ceasn:educationLevelType': levels,
+            'schema:inLanguage': 'en',
+            'schema:keywords': 'Triples',
+            'dcterms:subject': 'http://purl.org/ASN/scheme/ASNTopic/technology',
+            'asn:authorityStatus': 'http://purl.org/ASN/scheme/ASNAuthorityStatus/Original',
+            'asn:indexingStatus': 'http://purl.org/ASN/scheme/ASNIndexingStatus/Yes',
+        });
+        // The statement text is the name; it is not repeated as the description.
+        expect((await app.fetchObject(asn('S1'))).description).toBeUndefined();
+
+        // The CTDL-ASN view shows the fields.
+        await app.open('/framework', { frameworkId: asn('D1'), ceasnDataFields: 'true' });
+        const row = page.locator(`li[id="${asn('S2')}"] > .lode__hierarchy-item`);
+        await expect(row.getByText(competency.name).first()).toBeVisible(LOADED);
+        await page.locator('#framework-editor-toolbar').getByText(/^\s*high detail\s*$/i).click();
+        // A property as shown (not edited): its label is a tag before each value.
+        const property = (scope, label) => scope.locator('.lode__Property').filter({
+            has: page.locator('span.tag', { hasText: new RegExp(`^\\s*${label}\\s*$`) }),
+        });
+        await expect(property(row, 'Comment')).toContainText(competency.description);
+        await expect(property(row, 'Coded Notation')).toContainText(`${prefix}-1.1`);
+        await expect(property(row, 'Competency Label')).toContainText('Competency');
+        await expect(property(row, 'In Language')).toContainText('en');
+        await expect(property(row, 'Concept Keyword')).toContainText('Triples');
+        for (const level of levels) await expect(property(row, 'Education Level')).toContainText(level);
+        await expect(property(page, 'Publisher Name')).toContainText('E2E Publisher');
+        await expect(property(page, 'Author')).toContainText('E2E Editorial Board');
+        for (const level of levels) await expect(property(page, 'Education Level Type')).toContainText(level);
+    });
+
     test('IMP-05 a CASE JSON file is rejected with a clear message @P1', async ({ app, page, account }, testInfo) => {
         const values = { doc: newUuid(), item1: newUuid(), item2: newUuid(), assoc: newUuid(), name: unique('CASE file'), prefix: 'CASE' };
         const file = writeFixture(testInfo, 'case.json', fromTemplate('case-package.json', values));

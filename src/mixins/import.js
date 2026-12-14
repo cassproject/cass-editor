@@ -337,6 +337,7 @@ import {useAppStore} from '@/stores/app';
 import {useEditorStore} from '@/stores/editor';
 import {nextTick} from 'vue';
 import {withoutEmptyCsvRows} from '@/utils/csv.js';
+import {asnDocumentFields, asnStatementFields, asnNarrowsPairs} from '@/utils/asn.js';
 
 export default {
     data() {
@@ -1021,15 +1022,60 @@ export default {
                 useAppStore().setImportStatus(increment.competencies + "/" + me.competencyCount + " competencies imported.");
             }, me.repo);
         },
+        /**
+         * Builds the framework, competencies and narrows relations of the ASN file read by
+         * ASNImport.analyzeFile. cass-editor#716: ASNImport.importCompetencies keeps only the name,
+         * description and id, so the objects are built here with every ASN field (src/utils/asn.js).
+         */
+        asnImportObjects: function(owner) {
+            const server = this.repo.selectedServer;
+            const addOwner = (o) => {
+                if (owner != null) o.addOwner(owner.ppk.toPk());
+            };
+            const framework = new EcFramework();
+            Object.assign(framework, asnDocumentFields(ASNImport.jsonFramework));
+            framework.id = ASNImport.frameworkUrl;
+            framework.competency = [];
+            framework.relation = [];
+            addOwner(framework);
+            const competencies = [];
+            for (const key in ASNImport.jsonCompetencies) {
+                const c = new EcCompetency();
+                Object.assign(c, asnStatementFields(ASNImport.jsonCompetencies[key]));
+                c.id = key;
+                addOwner(c);
+                framework.addCompetency(c.shortId());
+                competencies.push(c);
+            }
+            const relations = asnNarrowsPairs(ASNImport.jsonCompetencies, (id) => EcRemoteLinkedData.trimVersionFromUrl(id)).map(([source, target]) => {
+                const r = new EcAlignment();
+                r.generateId(server);
+                r.source = source;
+                r.target = target;
+                r.relationType = EcAlignment.NARROWS;
+                addOwner(r);
+                framework.addRelation(r.shortId());
+                return r;
+            });
+            return {framework, competencies, relations};
+        },
         importAsn: function() {
-            var identity = EcIdentityManager.default.ids[0];
             let me = this;
             var appStore = useAppStore();
             appStore.setImportTransition('process');
-            appStore.setImportAllowCancel(true);
-            ASNImport.importCompetencies(this.repo.selectedServer, identity, true, function(competencies, f) {
+            let objects;
+            try {
+                objects = me.asnImportObjects(EcIdentityManager.default.ids[0]);
+            } catch (e) {
+                appError(e);
+                appStore.addImportError("Could not read the ASN file: " + (e?.message ?? e));
+                return;
+            }
+            const f = objects.framework;
+            const all = [f].concat(objects.competencies).concat(objects.relations);
+            appStore.setImportStatus("Saving " + all.length + " objects.");
+            me.repo.multiput(all, function() {
                 var appStore = useAppStore();
-                appStore.setImportAllowCancel(false);
                 me.importFile.splice(0, 1);
                 if (me.importFile.length > 0) {
                     me.firstImport = false;
@@ -1040,15 +1086,11 @@ export default {
                     me.importSuccess();
                     me.spitEvent("importFinished", f.shortId(), "importPage");
                 }
-            },
-            function(failure) {
+            }, function(failure) {
                 var appStore = useAppStore();
                 appStore.setImportTransition('process');
                 appStore.addImportError(failure);
-            },
-            function(increment) {
-                useAppStore().setImportStatus(increment.competencies + "/" + me.competencyCount + " competencies imported.");
-            }, me.repo);
+            });
         },
         importCtdlAsnCsv: function() {
             let ceo = null;
