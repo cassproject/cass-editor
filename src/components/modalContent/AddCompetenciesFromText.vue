@@ -140,7 +140,7 @@ export default {
                 useAppStore().closeModal();
             } catch (e) {
                 appError(e);
-                this.error = 'The competencies could not be saved: ' + (e && e.message ? e.message : e);
+                this.error = 'The competencies could not be saved: ' + (e?.message ?? e);
             }
             this.saving = false;
         },

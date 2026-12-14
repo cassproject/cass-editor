@@ -465,7 +465,7 @@ import {useAppStore} from '@/stores/app';
 import {useEditorStore} from '@/stores/editor';
 import {useCrosswalkStore} from '@/stores/crosswalk';
 import {useLodeStore} from '@/stores/lode';
-import {parseIndentedText} from '@/utils/textCompetencies.js';
+import {parseIndentedText, appendToFrameworkLists, restoreFrameworkLists, setFrameworkValue} from '@/utils/textCompetencies.js';
 export default {
     name: 'Hierarchy',
     mixins: [ common, competencyEdits ],
@@ -1309,12 +1309,11 @@ export default {
                 parentId = this.selectedArray[0];
                 target = await EcRepository.get(parentId);
             }
-            const me = this;
             useAppStore().openModal({
                 component: 'AddCompetenciesFromText',
-                targetName: target && target.getName ? target.getName() : parentId,
+                targetName: target?.getName ? target.getName() : parentId,
                 underCompetency: parentId !== this.container.shortId(),
-                add: (text) => me.addFromText(text, parentId)
+                add: (text) => this.addFromText(text, parentId)
             });
         },
         // Adds the owners and readers a new competency or relation in this framework gets, as add() does.
@@ -1336,13 +1335,31 @@ export default {
          * the owners, readers and ids add() gives a new competency. Resolves to the number added.
          */
         addFromText: async function(text, parentId) {
-            const editorStore = useEditorStore();
-            const endpoint = this.queryParams && this.queryParams.newObjectEndpoint ? this.queryParams.newObjectEndpoint : null;
+            const endpoint = this.queryParams?.newObjectEndpoint || null;
             const {competencies, relations, topLevel} = await parseIndentedText(text, endpoint || this.repo.selectedServer, this.repo);
             if (competencies.length === 0) {
                 return 0;
             }
             const now = new Date().toISOString();
+            this.prepareTextCompetencies(competencies, now);
+            // Under a competency, the text's top-level lines narrow it.
+            if (parentId !== this.container.shortId()) {
+                relations.push(...topLevel.map((c) => this.newTextRelation(c.shortId(), parentId)));
+            }
+            this.prepareTextRelations(relations, endpoint);
+            // Save the new competencies and relations before the framework lists them, as add() does: the
+            // hierarchy redraws when the framework changes and must be able to load them.
+            await this.saveNewObjects(competencies.concat(relations));
+            const before = await this.saveFrameworkWith(competencies, relations, now);
+            const edits = competencies.concat(relations).map((o) => ({operation: "addNew", id: o.shortId()}));
+            edits.push({operation: "update", id: this.container.shortId(), fieldChanged: ["competency", "relation"], initialValue: [before.nodes, before.edges], changedValue: [this.container.competency, this.container.relation]});
+            useEditorStore().addEditsToUndo(edits);
+            this.once = true;
+            return competencies.length;
+        },
+        // Gives competencies added from text the owners, readers, language and dates add() gives one.
+        prepareTextCompetencies: function(competencies, now) {
+            const editorStore = useEditorStore();
             for (const c of competencies) {
                 this.addOwnersAndReaders(c);
                 if (editorStore.defaultLanguage) {
@@ -1351,16 +1368,17 @@ export default {
                 c["schema:dateCreated"] = now;
                 c["schema:dateModified"] = now;
             }
-            // Under a competency, the text's top-level lines narrow it.
-            if (parentId !== this.container.shortId()) {
-                for (const c of topLevel) {
-                    const a = new window[this.edgeType]();
-                    a.source = c.shortId();
-                    a.target = parentId;
-                    a.relationType = this.edgeRelationLiteral;
-                    relations.push(a);
-                }
-            }
+        },
+        // A relation saying source narrows target.
+        newTextRelation: function(source, target) {
+            const a = new window[this.edgeType]();
+            a.source = source;
+            a.target = target;
+            a.relationType = this.edgeRelationLiteral;
+            return a;
+        },
+        // Gives relations added from text the owners, readers and ids add() gives one.
+        prepareTextRelations: function(relations, endpoint) {
             for (const a of relations) {
                 this.addOwnersAndReaders(a);
                 if (endpoint) {
@@ -1369,42 +1387,36 @@ export default {
                     a.assignId(this.repo.selectedServer, EcCrypto.md5(a.source) + "_" + this.edgeRelationLiteral + "_" + EcCrypto.md5(a.target));
                 }
             }
-            // Save the new competencies and relations before the framework lists them, as add() does: the
-            // hierarchy redraws when the framework changes and must be able to load them.
-            let toSave = competencies.concat(relations);
-            if (editorStore.private === true) {
+        },
+        // Saves new objects in one request, encrypted in a private framework.
+        saveNewObjects: async function(objects) {
+            let toSave = objects;
+            if (useEditorStore().private === true) {
                 toSave = await Promise.all(toSave.map((o) => EcEncryptedValue.toEncryptedValue(o)));
             }
             await this.repo.multiput(toSave);
-            const initialCompetencies = this.container.competency ? this.container.competency.slice() : null;
-            const initialRelations = this.container.relation ? this.container.relation.slice() : null;
-            if (!EcArray.isArray(this.container[this.containerNodeProperty])) {
-                this.container[this.containerNodeProperty] = [];
-            }
-            if (!EcArray.isArray(this.container[this.containerEdgeProperty])) {
-                this.container[this.containerEdgeProperty] = [];
-            }
-            const newIds = competencies.concat(relations).map((o) => o.shortId());
-            this.container[this.containerNodeProperty].push(...competencies.map((c) => c.shortId()));
-            this.container[this.containerEdgeProperty].push(...relations.map((a) => a.shortId()));
-            this.container["schema:dateModified"] = now;
-            let framework = this.container;
-            if (editorStore.private === true && EcEncryptedValue.encryptOnSaveMap[this.container.id] !== true) {
-                framework = await EcEncryptedValue.toEncryptedValue(this.container);
+        },
+        /*
+         * Lists the competencies and relations in this framework and saves it. Resolves to the lists as
+         * they were; if the save fails, puts them back and rejects.
+         */
+        saveFrameworkWith: async function(competencies, relations, now) {
+            const container = this.container;
+            const before = appendToFrameworkLists(container, this.containerNodeProperty, this.containerEdgeProperty,
+                competencies.map((c) => c.shortId()), relations.map((a) => a.shortId()));
+            setFrameworkValue(container, "schema:dateModified", now);
+            let framework = container;
+            if (useEditorStore().private === true && EcEncryptedValue.encryptOnSaveMap[container.id] !== true) {
+                framework = await EcEncryptedValue.toEncryptedValue(container);
             }
             try {
                 await this.repo.saveTo(this.stripEmptyArrays(framework));
             } catch (e) {
                 // The framework was not saved: show it as it was.
-                this.container[this.containerNodeProperty] = initialCompetencies || [];
-                this.container[this.containerEdgeProperty] = initialRelations || [];
+                restoreFrameworkLists(container, this.containerNodeProperty, this.containerEdgeProperty, before);
                 throw e;
             }
-            const edits = newIds.map((id) => ({operation: "addNew", id: id}));
-            edits.push({operation: "update", id: this.container.shortId(), fieldChanged: ["competency", "relation"], initialValue: [initialCompetencies, initialRelations], changedValue: [this.container.competency, this.container.relation]});
-            editorStore.addEditsToUndo(edits);
-            this.once = true;
-            return competencies.length;
+            return before;
         },
         // Adds a new competency under parent (the framework itself for the top level).
         onClickCreateNew: async function(parent) {

@@ -35,3 +35,27 @@ export async function parseIndentedText(text, serverUrl, repo) {
     result.topLevel = result.competencies.filter((c) => !children.has(c.shortId()));
     return result;
 }
+
+/**
+ * Appends ids to the framework's node and edge lists (creating them if needed). Returns the lists
+ * as they were, for restoreFrameworkLists.
+ */
+export function appendToFrameworkLists(framework, nodeProperty, edgeProperty, nodeIds, edgeIds) {
+    const before = {nodes: framework[nodeProperty]?.slice() ?? null, edges: framework[edgeProperty]?.slice() ?? null};
+    framework[nodeProperty] = Array.isArray(framework[nodeProperty]) ? framework[nodeProperty] : [];
+    framework[edgeProperty] = Array.isArray(framework[edgeProperty]) ? framework[edgeProperty] : [];
+    framework[nodeProperty].push(...nodeIds);
+    framework[edgeProperty].push(...edgeIds);
+    return before;
+}
+
+/** Puts back the node and edge lists appendToFrameworkLists returned. */
+export function restoreFrameworkLists(framework, nodeProperty, edgeProperty, before) {
+    framework[nodeProperty] = before.nodes || [];
+    framework[edgeProperty] = before.edges || [];
+}
+
+/** Sets a property of the framework (a plain helper, so the component does not write its prop). */
+export function setFrameworkValue(framework, key, value) {
+    framework[key] = value;
+}
