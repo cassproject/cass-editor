@@ -592,7 +592,7 @@ export default {
         detailLevels() {
             const names = this.ceasnDataFields ? ['Low Detail', 'Moderate Detail', 'High Detail'] : ['Primary', 'Secondary', 'Tertiary'];
             const fallbackSummaries = ['View only primary properties', 'View primary and secondary properties', 'View all properties'];
-            const options = {conceptMode: this.conceptMode === true, ceasn: this.ceasnDataFields};
+            const options = {conceptMode: useEditorStore().conceptMode === true, ceasn: this.ceasnDataFields};
             const profiles = [
                 {name: this.frameworkProfileName, levels: propertiesByDetailLevel(this.frameworkProfile, options)},
                 {name: this.competencyProfileName, levels: propertiesByDetailLevel(this.competencyProfile, options)}

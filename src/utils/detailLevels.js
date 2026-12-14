@@ -6,10 +6,10 @@ export const DETAIL_LEVELS = ['primary', 'secondary', 'tertiary'];
 const LABEL = 'http://www.w3.org/2000/01/rdf-schema#label';
 
 // Keys of a profile that configure it rather than name a property (Thing.vue skipConfigProperties).
-const PROFILE_SETTINGS = [
+const PROFILE_SETTINGS = new Set([
     'alwaysProperties', 'headings', 'primaryProperties', 'secondaryProperties', 'tertiaryProperties',
     'relationshipsHeading', 'relationshipsPriority'
-];
+]);
 
 // Shown at the primary level when a profile lists no primary properties (Thing.vue alwaysProperties).
 const DEFAULT_PRIMARY = [
@@ -54,7 +54,7 @@ function isShown(profile, key, {conceptMode, ceasn}) {
 
 /** Every property of a profile, in profile order. */
 function allProperties(profile) {
-    return Object.keys(profile).filter((key) => !PROFILE_SETTINGS.includes(key));
+    return Object.keys(profile).filter((key) => !PROFILE_SETTINGS.has(key));
 }
 
 /**
