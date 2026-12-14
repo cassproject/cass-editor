@@ -572,7 +572,18 @@ export const configuration = {
             this.buildSimpleConfigObjectRelationshipData(simpleConfigObj, cco);
             this.buildSimpleConfigObjectAlignmentData(simpleConfigObj, cco);
             this.buildSimpleConfigDefaultPermissionData(simpleConfigObj, cco);
+            // The stored order of each object type's display categories, which the editor shows
+            // them in. Orders the configuration's property tables, and the "headings" that saving
+            // rebuilds from the properties (orderHeadingsAsStored).
+            simpleConfigObj.fwkHeadingOrder = this.getStoredHeadingOrder(cco["frameworkConfig"]);
+            simpleConfigObj.compHeadingOrder = this.getStoredHeadingOrder(cco["competencyConfig"]);
+            simpleConfigObj.taxonomyHeadingOrder = this.getStoredHeadingOrder(cco["taxonomyConfig"]);
+            simpleConfigObj.taxonHeadingOrder = this.getStoredHeadingOrder(cco["taxonConfig"]);
             return simpleConfigObj;
+        },
+        getStoredHeadingOrder(objectConfig) {
+            if (!objectConfig || !Array.isArray(objectConfig["headings"])) return [];
+            return objectConfig["headings"].filter((heading) => typeof heading === 'string').map((heading) => heading.trim());
         },
         generateCustomPropertyAvailableConcepts() {
             repo.searchWithParams('@type:ConceptScheme',
@@ -1314,19 +1325,26 @@ export const configuration = {
             this.addCustomPropertiesToHeadingsObj(this.currentConfig.taxonCustomProperties, allHeadings);
             return allHeadings;
         },
+        // The headings properties use (in first-used order), in the order of the configuration's
+        // stored "headings" (storedOrder): stored ones keep their order, new ones follow as first
+        // used, and stored ones no property uses any more are dropped.
+        orderHeadingsAsStored(headings, storedOrder) {
+            const stored = Array.isArray(storedOrder) ? storedOrder.filter((heading) => headings.includes(heading)) : [];
+            return [...new Set([...stored, ...headings])];
+        },
         buildFrameworkConfigHeadingsArray(fwkConf) {
             let fwkConfigHeadings = this.getFrameworkConfigHeadings();
-            fwkConf.headings = Object.keys(fwkConfigHeadings);
+            fwkConf.headings = this.orderHeadingsAsStored(Object.keys(fwkConfigHeadings), this.currentConfig.fwkHeadingOrder);
             if (this.enforceHeadings && !fwkConf.headings.includes(this.DEFAULT_HEADING)) fwkConf.headings.push(this.DEFAULT_HEADING);
         },
         buildTaxonomyConfigHeadingsArray(taxonomyConf) {
             let taxonomyConfigHeadings = this.getTaxonomyConfigHeadings();
-            taxonomyConf.headings = Object.keys(taxonomyConfigHeadings);
+            taxonomyConf.headings = this.orderHeadingsAsStored(Object.keys(taxonomyConfigHeadings), this.currentConfig.taxonomyHeadingOrder);
             if (this.enforceHeadings && !taxonomyConf.headings.includes(this.DEFAULT_HEADING)) taxonomyConf.headings.push(this.DEFAULT_HEADING);
         },
         buildTaxonConfigHeadingsArray(taxonConf) {
             let taxonConfigHeadings = this.getTaxonConfigHeadings();
-            taxonConf.headings = Object.keys(taxonConfigHeadings);
+            taxonConf.headings = this.orderHeadingsAsStored(Object.keys(taxonConfigHeadings), this.currentConfig.taxonHeadingOrder);
             if (this.enforceHeadings && !taxonConf.headings.includes(this.DEFAULT_HEADING)) taxonConf.headings.push(this.DEFAULT_HEADING);
         },
         addFrameworkConfigToObject(cco) {
@@ -1848,7 +1866,7 @@ export const configuration = {
         },
         buildCompetencyConfigHeadingsArray(compConf) {
             let compHeadings = this.getCompetencyConfigHeadings();
-            compConf.headings = Object.keys(compHeadings);
+            compConf.headings = this.orderHeadingsAsStored(Object.keys(compHeadings), this.currentConfig.compHeadingOrder);
             if (this.enforceHeadings && !compConf.headings.includes(this.DEFAULT_HEADING)) compConf.headings.push(this.DEFAULT_HEADING);
         },
         buildRelationshipsPriorityAndHeading(compConf) {

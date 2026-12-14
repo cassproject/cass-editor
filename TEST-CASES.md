@@ -416,6 +416,17 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 - **Expected:** The categories already used in the config are suggested, each
   once; a new category can still be typed.
 
+### CFG-08 — Property tables grouped by display category (P2)
+1. Edit a config whose framework properties use two display categories.
+2. Change one property's display category in the table.
+- **Expected:** Each property table (framework, competency, taxonomy, taxon)
+  shows a header row per category with that category's properties under it,
+  in the config's stored category order (then new categories as first used),
+  and a "No category" group last. The changed row moves to its new group
+  without saving; a category left with no properties disappears. Saving keeps
+  the stored category order (new categories after it, unused ones dropped), so
+  the groups do not reorder when the config is opened again.
+
 ---
 
 ## 11. Assertions
