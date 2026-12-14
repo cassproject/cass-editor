@@ -93,14 +93,16 @@
                                 <i class="fas fa-undo-alt " />
                             </span>
                         </div>
-                    <!-- <div
-                            title="View history"
+                        <button
+                            v-if="showVersions"
+                            type="button"
+                            title="View version history"
                             @click="useAppStore().openRightAside('Versions')"
                             class="button is-text  has-text-dark">
                             <span class="icon">
                                 <i class="fas fa-history" />
                             </span>
-                        </div> -->
+                        </button>
                     </div>
                 </div>
                 <div
@@ -635,6 +637,13 @@ export default {
                 return false;
             }
             return useAppStore().canViewComments;
+        },
+        // Version history (read-only) is offered for frameworks, not concept schemes or progression models.
+        showVersions() {
+            if (useEditorStore().conceptMode === true || useEditorStore().progressionMode === true) {
+                return false;
+            }
+            return useAppStore().framework.versionsEnabled;
         },
         framework: function() {
             return useEditorStore().framework;

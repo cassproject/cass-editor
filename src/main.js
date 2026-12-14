@@ -1,3 +1,5 @@
+// Must stay the first import: it caps fetch before cassproject keeps a reference to it.
+import './installFetchQueue.js';
 import {createApp} from 'vue';
 import {createPinia} from 'pinia';
 import App from './App.vue';
@@ -46,40 +48,6 @@ class UUIDCompat {
     }
 }
 globalThis.UUID = UUIDCompat;
-
-// Global fetch interceptor (framework-agnostic, preserved from original)
-const {fetch: originalFetch} = globalThis;
-
-let PENDING_REQUESTS = 0;
-const MAX_REQUESTS_COUNT = 10;
-const INTERVAL_MS = 10;
-
-globalThis.fetch = async(...args) => {
-    let [resource, config] = args;
-    if (PENDING_REQUESTS >= MAX_REQUESTS_COUNT) {
-        return new Promise((resolve) => {
-            setTimeout(() => {
-                resolve(globalThis.fetch(...args));
-            }, INTERVAL_MS);
-        });
-    } else {
-        PENDING_REQUESTS++;
-        try {
-            if (config != null && config.headers != null && Object.values(config.headers).length === 0) {
-                delete config.headers;
-            }
-            // cassproject sometimes passes headers: null, which fetch rejects
-            // with a TypeError — drop it so the request goes out.
-            if (config != null && config.headers === null) {
-                delete config.headers;
-            }
-            const response = await originalFetch(resource, config);
-            return response;
-        } finally {
-            PENDING_REQUESTS = Math.max(0, PENDING_REQUESTS - 1);
-        }
-    }
-};
 
 // EcRepository caching (cassproject globals, available after import)
 if (typeof EcRepository !== 'undefined') {

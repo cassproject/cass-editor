@@ -1,0 +1,68 @@
+{
+    "https://example.org/asn/{{id}}/D1.xml": {
+        "http://xmlns.com/foaf/0.1/primaryTopic": [{ "value": "https://example.org/asn/{{id}}/D1", "type": "uri" }],
+        "http://purl.org/dc/terms/rightsHolder": [{ "value": "E2E Rights Holder", "type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#string" }],
+        "http://purl.org/ASN/schema/core/exportVersion": [{ "value": "http://purl.org/ASN/scheme/ASNExport/3.1.0", "type": "uri" }]
+    },
+    "https://example.org/asn/{{id}}/D1": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": [{ "value": "http://purl.org/ASN/schema/core/StandardDocument", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/jurisdiction": [{ "value": "http://purl.org/ASN/scheme/ASNJurisdiction/DCMI", "type": "uri" }],
+        "http://purl.org/dc/elements/1.1/title": [{ "value": "{{name}}", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/terms/description": [{ "value": "An ASN framework with the fields ASN exports carry.", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/terms/source": [{ "value": "https://example.org/asn/{{id}}/D1", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/publicationStatus": [{ "value": "http://purl.org/ASN/scheme/ASNPublicationStatus/Published", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/repositoryDate": [{ "value": "2016-11-17", "type": "literal", "datatype": "http://purl.org/dc/terms/W3CDTF" }],
+        "http://purl.org/dc/terms/dateCopyright": [{ "value": "2016", "type": "literal", "datatype": "http://purl.org/dc/terms/W3CDTF" }],
+        "http://purl.org/dc/terms/license": [{ "value": "http://creativecommons.org/licenses/by/4.0/", "type": "uri" }],
+        "http://purl.org/dc/terms/valid": [{ "value": "2016", "type": "literal", "datatype": "http://purl.org/dc/terms/W3CDTF" }],
+        "http://purl.org/dc/terms/rightsHolder": [{ "value": "E2E Rights Holder", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/elements/1.1/publisher": [{ "value": "E2E Publisher", "type": "literal", "lang": "en-US" }],
+        "http://www.loc.gov/loc.terms/relators/aut": [{ "value": "E2E Editorial Board", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/terms/educationLevel": [
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/AdultEducation", "type": "uri" },
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/VocationalTraining", "type": "uri" }
+        ],
+        "http://purl.org/dc/terms/subject": [{ "value": "http://purl.org/ASN/scheme/ASNTopic/technology", "type": "uri" }],
+        "http://purl.org/dc/terms/language": [{ "value": "http://id.loc.gov/vocabulary/iso639-2/eng", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/conceptKeyword": [
+            { "value": "Linked Data", "type": "literal", "lang": "en-US" },
+            { "value": "Resource Description Framework (RDF)", "type": "literal", "lang": "en-US" }
+        ],
+        "http://purl.org/gem/qualifiers/hasChild": [{ "value": "https://example.org/asn/{{id}}/S1", "type": "uri" }]
+    },
+    "https://example.org/asn/{{id}}/S1": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": [{ "value": "http://purl.org/ASN/schema/core/Statement", "type": "uri" }],
+        "http://purl.org/dc/terms/isPartOf": [{ "value": "https://example.org/asn/{{id}}/D1", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/authorityStatus": [{ "value": "http://purl.org/ASN/scheme/ASNAuthorityStatus/Original", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/indexingStatus": [{ "value": "http://purl.org/ASN/scheme/ASNIndexingStatus/Yes", "type": "uri" }],
+        "http://purl.org/dc/terms/educationLevel": [
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/AdultEducation", "type": "uri" },
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/VocationalTraining", "type": "uri" }
+        ],
+        "http://purl.org/dc/terms/subject": [{ "value": "http://purl.org/ASN/scheme/ASNTopic/technology", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/statementLabel": [{ "value": "Topic", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/ASN/schema/core/statementNotation": [{ "value": "{{prefix}}-1", "type": "literal" }],
+        "http://purl.org/dc/terms/description": [{ "value": "{{prefix}} RDF Data Model", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/terms/language": [{ "value": "http://id.loc.gov/vocabulary/iso639-2/eng", "type": "uri" }],
+        "http://purl.org/gem/qualifiers/isChildOf": [{ "value": "https://example.org/asn/{{id}}/D1", "type": "uri" }],
+        "http://purl.org/gem/qualifiers/hasChild": [{ "value": "https://example.org/asn/{{id}}/S2", "type": "uri" }]
+    },
+    "https://example.org/asn/{{id}}/S2": {
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#type": [{ "value": "http://purl.org/ASN/schema/core/Statement", "type": "uri" }],
+        "http://purl.org/dc/terms/isPartOf": [{ "value": "https://example.org/asn/{{id}}/D1", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/authorityStatus": [{ "value": "http://purl.org/ASN/scheme/ASNAuthorityStatus/Original", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/indexingStatus": [{ "value": "http://purl.org/ASN/scheme/ASNIndexingStatus/Yes", "type": "uri" }],
+        "http://purl.org/dc/terms/educationLevel": [
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/AdultEducation", "type": "uri" },
+            { "value": "http://purl.org/ASN/scheme/ASNEducationLevel/VocationalTraining", "type": "uri" }
+        ],
+        "http://purl.org/dc/terms/subject": [{ "value": "http://purl.org/ASN/scheme/ASNTopic/technology", "type": "uri" }],
+        "http://purl.org/ASN/schema/core/statementLabel": [{ "value": "Competency", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/ASN/schema/core/statementNotation": [{ "value": "{{prefix}}-1.1", "type": "literal" }],
+        "http://purl.org/dc/terms/description": [{ "value": "{{prefix}} Knows the subject-predicate-object structure of a triple.", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/ASN/schema/core/comment": [{ "value": "I.e., understands that an RDF graph is a set of triples.", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/ASN/schema/core/conceptKeyword": [{ "value": "Triples", "type": "literal", "lang": "en-US" }],
+        "http://purl.org/dc/terms/language": [{ "value": "http://id.loc.gov/vocabulary/iso639-2/eng", "type": "uri" }],
+        "http://purl.org/gem/qualifiers/isChildOf": [{ "value": "https://example.org/asn/{{id}}/S1", "type": "uri" }]
+    }
+}

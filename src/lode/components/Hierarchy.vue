@@ -131,6 +131,20 @@
                             </span>
                             <span>search to add</span>
                         </button>
+                        <!-- Adds competencies from pasted, indented text (#200): under the checked competency, or at the top level. -->
+                        <button
+                            v-if="canAddFromText"
+                            type="button"
+                            :title="addFromTextTitle"
+                            :disabled="multipleSelected"
+                            :class="multipleSelected ? 'is-disabled' : 'is-primary'"
+                            class="button is-outlined"
+                            @click="openAddFromText">
+                            <span class="icon">
+                                <i class="fa fa-list-ul" />
+                            </span>
+                            <span>add from text</span>
+                        </button>
                         <template v-if="canSelect">
                             <button
                                 type="button"
@@ -451,6 +465,7 @@ import {useAppStore} from '@/stores/app';
 import {useEditorStore} from '@/stores/editor';
 import {useCrosswalkStore} from '@/stores/crosswalk';
 import {useLodeStore} from '@/stores/lode';
+import {parseIndentedText, appendToFrameworkLists, restoreFrameworkLists, setFrameworkValue} from '@/utils/textCompetencies.js';
 export default {
     name: 'Hierarchy',
     mixins: [ common, competencyEdits ],
@@ -593,6 +608,18 @@ export default {
         canSelect: function() {
             return this.canEdit && this.hierarchyEnabled &&
                 !['import', 'importPreview', 'importLight', 'crosswalk', 'competencySearch'].includes(this.view);
+        },
+        // True if competencies can be added to this framework from pasted text ("add from text").
+        canAddFromText: function() {
+            return this.view === 'framework' && this.hierarchyEnabled && this.nodeType === 'EcCompetency';
+        },
+        addFromTextTitle: function() {
+            if (this.multipleSelected) {
+                return 'Check at most one competency to add competencies from text under it';
+            } else if (this.selectedArray.length === 1) {
+                return 'Add competencies from pasted text under the selected competency';
+            }
+            return 'Add competencies from pasted text at the top level';
         },
         canCopyOrCut: function() {
             if (this.selectedArray && this.selectedArray.length === 1) {
@@ -1273,6 +1300,123 @@ export default {
         cancelImport: function() {
             this.deleteObject(this.container);
             useAppStore().clearImport();
+        },
+        // Opens the "add from text" box for adding under the checked competency, or at the top level.
+        openAddFromText: async function() {
+            let parentId = this.container.shortId();
+            let target = this.container;
+            if (this.selectedArray.length === 1) {
+                parentId = this.selectedArray[0];
+                target = await EcRepository.get(parentId);
+            }
+            useAppStore().openModal({
+                component: 'AddCompetenciesFromText',
+                targetName: target?.getName ? target.getName() : parentId,
+                underCompetency: parentId !== this.container.shortId(),
+                add: (text) => this.addFromText(text, parentId)
+            });
+        },
+        // Adds the owners and readers a new competency or relation in this framework gets, as add() does.
+        addOwnersAndReaders: function(obj) {
+            if (EcIdentityManager.default.ids != null && EcIdentityManager.default.ids.length > 0) {
+                obj.addOwner(EcIdentityManager.default.ids[0].ppk.toPk());
+            }
+            for (const owner of this.container.owner || []) {
+                obj.addOwner(EcPk.fromPem(owner));
+            }
+            for (const reader of this.container.reader || []) {
+                obj.addReader(EcPk.fromPem(reader));
+            }
+        },
+        /*
+         * Adds the competencies written in text (one per line, indented lines under the line above, as
+         * the Paste Text import reads them) to this framework, under parentId (the framework's own id
+         * for the top level). Saves the competencies, their relations and the framework together, with
+         * the owners, readers and ids add() gives a new competency. Resolves to the number added.
+         */
+        addFromText: async function(text, parentId) {
+            const endpoint = this.queryParams?.newObjectEndpoint || null;
+            const {competencies, relations, topLevel} = await parseIndentedText(text, endpoint || this.repo.selectedServer, this.repo);
+            if (competencies.length === 0) {
+                return 0;
+            }
+            const now = new Date().toISOString();
+            this.prepareTextCompetencies(competencies, now);
+            // Under a competency, the text's top-level lines narrow it.
+            if (parentId !== this.container.shortId()) {
+                relations.push(...topLevel.map((c) => this.newTextRelation(c.shortId(), parentId)));
+            }
+            this.prepareTextRelations(relations, endpoint);
+            // Save the new competencies and relations before the framework lists them, as add() does: the
+            // hierarchy redraws when the framework changes and must be able to load them.
+            await this.saveNewObjects(competencies.concat(relations));
+            const before = await this.saveFrameworkWith(competencies, relations, now);
+            const edits = competencies.concat(relations).map((o) => ({operation: "addNew", id: o.shortId()}));
+            edits.push({operation: "update", id: this.container.shortId(), fieldChanged: ["competency", "relation"], initialValue: [before.nodes, before.edges], changedValue: [this.container.competency, this.container.relation]});
+            useEditorStore().addEditsToUndo(edits);
+            this.once = true;
+            return competencies.length;
+        },
+        // Gives competencies added from text the owners, readers, language and dates add() gives one.
+        prepareTextCompetencies: function(competencies, now) {
+            const editorStore = useEditorStore();
+            for (const c of competencies) {
+                this.addOwnersAndReaders(c);
+                if (editorStore.defaultLanguage) {
+                    c.name = {"@language": editorStore.defaultLanguage, "@value": c.getName()};
+                }
+                c["schema:dateCreated"] = now;
+                c["schema:dateModified"] = now;
+            }
+        },
+        // A relation saying source narrows target.
+        newTextRelation: function(source, target) {
+            const a = new window[this.edgeType]();
+            a.source = source;
+            a.target = target;
+            a.relationType = this.edgeRelationLiteral;
+            return a;
+        },
+        // Gives relations added from text the owners, readers and ids add() gives one.
+        prepareTextRelations: function(relations, endpoint) {
+            for (const a of relations) {
+                this.addOwnersAndReaders(a);
+                if (endpoint) {
+                    a.generateShortId(endpoint);
+                } else {
+                    a.assignId(this.repo.selectedServer, EcCrypto.md5(a.source) + "_" + this.edgeRelationLiteral + "_" + EcCrypto.md5(a.target));
+                }
+            }
+        },
+        // Saves new objects in one request, encrypted in a private framework.
+        saveNewObjects: async function(objects) {
+            let toSave = objects;
+            if (useEditorStore().private === true) {
+                toSave = await Promise.all(toSave.map((o) => EcEncryptedValue.toEncryptedValue(o)));
+            }
+            await this.repo.multiput(toSave);
+        },
+        /*
+         * Lists the competencies and relations in this framework and saves it. Resolves to the lists as
+         * they were; if the save fails, puts them back and rejects.
+         */
+        saveFrameworkWith: async function(competencies, relations, now) {
+            const container = this.container;
+            const before = appendToFrameworkLists(container, this.containerNodeProperty, this.containerEdgeProperty,
+                competencies.map((c) => c.shortId()), relations.map((a) => a.shortId()));
+            setFrameworkValue(container, "schema:dateModified", now);
+            let framework = container;
+            if (useEditorStore().private === true && EcEncryptedValue.encryptOnSaveMap[container.id] !== true) {
+                framework = await EcEncryptedValue.toEncryptedValue(container);
+            }
+            try {
+                await this.repo.saveTo(this.stripEmptyArrays(framework));
+            } catch (e) {
+                // The framework was not saved: show it as it was.
+                restoreFrameworkLists(container, this.containerNodeProperty, this.containerEdgeProperty, before);
+                throw e;
+            }
+            return before;
         },
         // Adds a new competency under parent (the framework itself for the top level).
         onClickCreateNew: async function(parent) {

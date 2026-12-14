@@ -162,13 +162,48 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 1. On an owned framework, look at the toolbar above the hierarchy with nothing
    checked, then check one competency, then a second, then copy one.
 2. Open a framework you cannot edit.
-- **Expected:** "add new", "search to add", "add child", "edit multiple",
-  "delete", copy, cut, paste and clear clipboard are always shown in the same
-  places; each is disabled when it does not apply ("add child", "delete",
-  copy and cut need exactly one competency checked, "edit multiple" two or
-  more, paste a clipboard item and another competency checked). "add new" and
+- **Expected:** "add new", "search to add", "add from text", "add child",
+  "edit multiple", "delete", copy, cut, paste and clear clipboard are always
+  shown in the same places; each is disabled when it does not apply ("add
+  child", "delete", copy and cut need exactly one competency checked, "add
+  from text" at most one, "edit multiple" two or more, paste a clipboard item
+  and another competency checked). "add new" and
   "search to add" work in one click. On a framework you cannot edit none of
   them are shown.
+
+### FW-13 — Version history (read-only) (P2)
+1. On an owned framework, click the history (clock) toolbar button.
+2. Save the framework again with a changed name, then reload the history
+   (refresh button in the panel).
+3. Click the older version.
+4. Edit a competency → history button in the edit modal.
+- **Expected:** The right aside "Version history" lists the framework's saved
+  versions, newest first, each with its date and time (from the version id, or
+  `schema:dateModified`); the newest is tagged "latest". A framework saved once
+  shows its single version and says it is the only one. Selecting a version
+  shows the name, description and competency ids that version stored: the
+  older one shows the old name. If the history request fails, the panel says
+  it could not load the history and offers "Try again". The competency's
+  history opens in a modal over its edit modal, with the same list.
+
+### FW-14 — Add competencies from text (P1)
+1. On an owned framework with nothing checked, click "add from text", paste
+   three lines with the second indented by a space (or tab), and click "add".
+2. Check one competency, click "add from text" again, paste lines the same way
+   and add them.
+3. Open a framework you cannot edit.
+- **Expected:** The box says where the competencies will go (the top level of
+  the framework, or under the checked competency) and, as you type, how many
+  competencies and relations will be added (the Paste Text import's rules:
+  one competency per line, an indented line goes under the line above it,
+  blank lines are ignored). "add" stays disabled until there is a line. After
+  adding, the lines show in the hierarchy with that nesting: at the top level
+  after the existing competencies, or under the checked competency. CaSS has
+  the new competencies (named without the indentation, owned by you and the
+  framework's owners) in the framework's competency list and their "narrows"
+  relations (including each top-level line's relation to the checked
+  competency) in its relation list; the nesting survives a reload. On a
+  framework you cannot edit there is no "add from text".
 
 ---
 
