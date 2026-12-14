@@ -12,7 +12,7 @@ const ASN = "http://purl.org/ASN/schema/core/";
 const DC = "http://purl.org/dc/elements/1.1/";
 const DCTERMS = "http://purl.org/dc/terms/";
 const GEMQ = "http://purl.org/gem/qualifiers/";
-const LOC_RELATORS = "http://www.loc.gov/loc.terms/relators/";
+const LOC_RELATORS = "http://www.loc.gov/loc.terms/relators/"; // NOSONAR: a namespace IRI, never fetched
 
 const TITLE = DC + "title";
 const DESCRIPTION = DCTERMS + "description";
@@ -20,7 +20,7 @@ const COMMENT = ASN + "comment";
 const HAS_CHILD = GEMQ + "hasChild";
 
 // Represented by the framework's competency and relation lists instead.
-const STRUCTURE = [RDF_TYPE, HAS_CHILD, GEMQ + "isChildOf", DCTERMS + "isPartOf"];
+const STRUCTURE = new Set([RDF_TYPE, HAS_CHILD, GEMQ + "isChildOf", DCTERMS + "isPartOf"]);
 
 // Prefixes of the CaSS 0.4 JSON-LD context, used to name properties that are kept as they are.
 const PREFIXES = {
@@ -44,7 +44,8 @@ const PUBLICATION_STATUS = {
  * language tag the editor uses (en).
  */
 export function asnLanguageTag(value) {
-    const code = String(value).replace(/\/+$/, "").split("/").pop();
+    // The last non-empty path segment, so a trailing slash does not matter.
+    const code = String(value).split("/").filter((part) => part !== "").pop() ?? "";
     try {
         return Intl.getCanonicalLocales(code)[0];
     } catch {
@@ -92,7 +93,7 @@ function valuesOf(node, iri) {
     if (!Array.isArray(values)) return [];
     return values.map((v) => v != null && typeof v === "object" ? v.value : v)
         .filter((v) => v != null && String(v).trim() !== "")
-        .map((v) => String(v));
+        .map(String);
 }
 
 /** Adds values to fields[key]: one value as a string, several as an array. */
@@ -107,12 +108,12 @@ function put(fields, key, values) {
 function otherFields(node, skip) {
     const fields = {};
     for (const iri in node) {
-        if (STRUCTURE.includes(iri) || skip.includes(iri)) continue;
+        if (STRUCTURE.has(iri) || skip.includes(iri)) continue;
         const values = valuesOf(node, iri);
         const mapping = MAPPED[iri];
         if (mapping) {
             const [key, convert] = mapping;
-            const converted = convert ? values.map(convert) : values;
+            const converted = convert ? values.map((v) => convert(v)) : values;
             // A value the conversion does not know is kept under the ASN term.
             put(fields, key, converted.filter((v) => v != null));
             put(fields, compactIri(iri), values.filter((v, i) => converted[i] == null));
