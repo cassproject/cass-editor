@@ -538,6 +538,97 @@ test.describe('Configurations', () => {
         expect(problems(log)).toEqual([]);
     });
 
+    test('CFG-08 property tables are grouped by display category @P2', async ({ app, page, account, console: log }) => {
+        await app.login(account);
+        const name = unique('CFG-08 config');
+        const prop = propertyName('grouped');
+        // Framework and competency properties in two categories each, stored in an order other
+        // than the table's (id, first in the table, is in the second one), plus a custom property.
+        const data = configurationData({ name, frameworkProperties: [{ name: prop, label: 'E2E grouped link' }] });
+        const fc = data.frameworkConfig;
+        fc['@id'].heading = 'Keys';
+        fc['http://schema.org/name'].heading = 'Basics';
+        fc['http://schema.org/description'].heading = 'Basics';
+        fc[CONTEXT + prop].heading = 'Keys';
+        fc.headings = ['Basics', 'Keys'];
+        const cc = data.competencyConfig;
+        cc['@id'].heading = 'Alpha';
+        cc['http://schema.org/name'].heading = 'Beta';
+        cc.headings = ['Beta', 'Alpha'];
+        // Served by the page's searches, never saved: the shared server's configuration index is
+        // near its field limit for custom properties (CFG-04).
+        const config = await page.evaluate((data) => {
+            const c = new schema.Thing();
+            c.copyFrom(data);
+            c.generateId(repo.selectedServer);
+            c.addOwner(EcIdentityManager.default.ids[0].ppk.toPk());
+            return JSON.parse(c.toJson());
+        }, data);
+        await addConfigurationToSearches(page, config);
+        await openConfigurations(app, name);
+        await configRow(configPage(page), name).getByTitle('Manage configuration').click();
+        await expect(nameInput(page)).toHaveValue(name);
+
+        const headers = (section) => page.locator(`#${section} tr.property-category th`);
+        // The properties (first cell) listed under a category's header.
+        const propertiesIn = (section, category) => page.locator(`#${section} tbody`)
+            .filter({ has: page.locator('tr.property-category th', { hasText: new RegExp(`^\\s*${category}\\s*$`) }) })
+            .locator('tr:not(.property-category) > th');
+        const categoryInput = (property) => page.locator('#framework-properties tbody tr')
+            .filter({ has: page.locator('th', { hasText: new RegExp(`^\\s*${property}\\s*$`) }) })
+            .locator('input[type=text]').nth(2);
+
+        // Grouped in the stored order, properties in table order, uncategorized ones last.
+        await expect(headers('framework-properties')).toHaveText(['Basics', 'Keys', 'No category']);
+        await expect(propertiesIn('framework-properties', 'Basics')).toHaveText(['name', 'description']);
+        await expect(propertiesIn('framework-properties', 'Keys')).toHaveText(['id', prop]);
+        await expect(propertiesIn('framework-properties', 'No category')).toHaveText(['classification', 'markings']);
+        // Other tables too, including the template's categories on concepts.
+        await expect(headers('competency-properties')).toHaveText(['Beta', 'Alpha', 'No category']);
+        await expect(headers('taxon-properties')).toHaveText(['Keys', 'General', 'Other Labels', 'Documentation', 'Connections']);
+
+        // Changing a category moves the row; an emptied category disappears.
+        await categoryInput('description').fill('Keys');
+        await categoryInput('description').press('Tab');
+        await expect(propertiesIn('framework-properties', 'Keys')).toHaveText(['id', 'description', prop]);
+        await expect(propertiesIn('framework-properties', 'Basics')).toHaveText(['name']);
+        await categoryInput('name').fill('');
+        await categoryInput('name').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'No category']);
+        await expect(propertiesIn('framework-properties', 'No category')).toHaveText(['name', 'classification', 'markings']);
+        // A new category comes after the stored ones, before "No category".
+        await categoryInput('markings').fill('Zeta');
+        await categoryInput('markings').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'Zeta', 'No category']);
+        await expect(propertiesIn('framework-properties', 'Zeta')).toHaveText(['markings']);
+        await categoryInput('id').fill('Alpha');
+        await categoryInput('id').press('Tab');
+        await expect(headers('framework-properties')).toHaveText(['Keys', 'Alpha', 'Zeta', 'No category']);
+
+        // Saving keeps the stored category order (new categories after it, unused ones dropped),
+        // so the groups do not reorder when the configuration is opened again. The save request
+        // is answered here and its body read: nothing reaches the shared server.
+        const saves = [];
+        await page.route('**/*', async (route) => {
+            const body = route.request().postData() ?? '';
+            if (route.request().method() !== 'POST' || !body.includes(name)) return route.fallback();
+            saves.push(body);
+            await route.fulfill({ status: 200, body: '' });
+        });
+        await saveConfiguration(page).click();
+        await expect(configRow(configPage(page), name)).toBeVisible({ timeout: 30_000 });
+        expect(saves).toHaveLength(1);
+        const saved = JSON.parse(/name="data"\r?\n\r?\n(.*)\r?\n/.exec(saves[0])[1]);
+        expect(saved.name).toBe(name);
+        // "General" is added for the properties left without a category (existing behaviour).
+        expect(saved.frameworkConfig.headings).toEqual(['Keys', 'Alpha', 'Zeta', 'General']);
+        expect(saved.competencyConfig.headings).toEqual(['Beta', 'Alpha', 'General']);
+        expect(saved.taxonConfig.headings).toEqual(['Keys', 'General', 'Other Labels', 'Documentation', 'Connections']);
+        expect(problems(log)).toEqual([]);
+        // The list may still be searching when the page closes.
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+
     test('CFG-09 detail level information lists the configuration\'s properties @P2', async ({ app, page, account, console: log }) => {
         await app.login(account);
         const name = unique('CFG-09 config');

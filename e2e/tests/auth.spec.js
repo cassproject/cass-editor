@@ -5,7 +5,7 @@ const userChip = (page) => page.locator('.cass-editor__logged-in-user-icon');
 const sideNavLogin = (page) => page.locator('#app').getByText('login', { exact: true }).first();
 const newButton = (page) => page.getByText(/^\s*new\s*$/i);
 // Controls that only appear on a framework the user may edit.
-const addButton = (page) => page.getByText(/^\s*add\s*$/i);
+const addButton = (page) => page.getByText(/^\s*add new\s*$/i);
 const editIcon = (page) => page.locator('.fa-edit');
 
 test.describe('Authentication', () => {
@@ -110,11 +110,9 @@ test.describe('Authentication', () => {
             await expect(editIcon(page)).toHaveCount(0);
         });
 
-        // Known bug: the toolbar's copy / cut / paste / clipboard buttons still show on a framework the
-        // user cannot edit. This test describes the expected behaviour and is marked as failing until the
-        // editor hides them; when it starts passing, remove the test.fail() line.
-        test('frameworks someone owns hide the copy/cut/paste toolbar (known bug: still shown)', async ({ app, page, account }) => {
-            test.fail(true, 'Copy/cut/paste/clipboard toolbar buttons are shown on frameworks the user cannot edit; see TEST-CASES.md AUTH-05.');
+        // Regression: the toolbar's copy / cut / paste / clipboard buttons used to show (disabled) on a
+        // framework the user cannot edit.
+        test('frameworks someone owns hide the copy/cut/paste toolbar', async ({ app, page, account }) => {
             await app.login(account);
             const framework = await app.seedFramework({ name: unique('Anonymous toolbar'), competencies: ['Toolbar competency'] });
             await app.waitIndexed(`@id:"${framework.id}"`);

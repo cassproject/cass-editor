@@ -174,6 +174,10 @@ import {mapState} from 'pinia';
 import {useEditorStore} from '@/stores/editor';
 import {useAppStore} from '@/stores/app';
 
+// Resource alignment types ("<type> (resource)") offered when no configuration applies: the ones a
+// new configuration turns on by default (src/mixins/configuration.js).
+const DEFAULT_RESOURCE_ALIGNMENT_TYPES = ["teaches", "assesses", "requires", "desires"];
+
 export default {
     name: "Framework",
     props: {
@@ -455,38 +459,10 @@ export default {
                         }
                     }
                 }
+                // eslint-disable-next-line vue/no-side-effects-in-computed-properties
+                this.configHasAlignments = !!this.config.alignConfig;
                 if (this.config.alignConfig) {
-                    // eslint-disable-next-line vue/no-side-effects-in-computed-properties
-                    this.configHasAlignments = true;
-                    var keys = EcObject.keys(this.config.alignConfig);
-                    for (let i = 0; i < this.config.alignConfig.length; i++) {
-                        let key = this.config.alignConfig[i] + " (resource)";
-                        let me = this;
-                        profile["tertiaryProperties"].push(key);
-                        profile[key] = {};
-                        profile[key]["@id"] = key;
-                        profile[key]["@type"] = ["http://www.w3.org/2000/01/rdf-schema#Property"];
-                        profile[key]["http://schema.org/rangeIncludes"] = [{"@id": "http://schema.org/URL"}];
-                        profile[key]["http://www.w3.org/2000/01/rdf-schema#label"] = [{"@language": "en", "@value": key}];
-                        profile[key]["http://www.w3.org/2000/01/rdf-schema#comment"] = [{"@language": "en", "@value": key}];
-                        profile[key]["valuesIndexed"] = function() {
-                            return me.alignments[key]; 
-                        };
-                        profile[key]["remove"] = function(competency, id) {
-                            return me.removeResourceAlignment(id); 
-                        };
-                        profile[key]["add"] = function(selectedCompetencyId, values) {
-                            return me.addResourceAlignments(selectedCompetencyId, key, values); 
-                        };
-                        profile[key]["save"] = function() {};
-                        profile[key]["update"] = function(value) {
-                            return me.updateResourceAlignments(key, value); 
-                        };
-                        if (relationshipsHeading) {
-                            profile[key]["heading"] = relationshipsHeading;
-                        }
-                        profile[key]["resource"] = true;
-                    }
+                    this.addResourceAlignmentProperties(profile, this.config.alignConfig, relationshipsHeading);
                 }
                 return profile;
             }
@@ -494,7 +470,7 @@ export default {
                 return this.profileOverride;
             } else {
                 var me = this;
-                return {
+                var defaultProfile = {
                     "http://schema.org/name": {
                         "@id": "http://schema.org/name",
                         "@type": ["http://www.w3.org/2000/01/rdf-schema#Property"],
@@ -798,6 +774,11 @@ export default {
                         "isRequiredBy"
                     ]
                 };
+                // Without a configuration, offer the resource alignments a new configuration has (#723).
+                // eslint-disable-next-line vue/no-side-effects-in-computed-properties
+                this.configHasAlignments = true;
+                this.addResourceAlignmentProperties(defaultProfile, DEFAULT_RESOURCE_ALIGNMENT_TYPES, "Connections");
+                return defaultProfile;
             }
         },
         defaultFrameworkConfiguration: function() {
@@ -916,6 +897,40 @@ export default {
         }
     },
     methods: {
+        /**
+         * Adds a "<type> (resource)" property to a competency profile for each alignment type: the
+         * CreativeWorks whose educationalAlignment targets the competency with that type.
+         */
+        addResourceAlignmentProperties: function(profile, alignmentTypes, heading) {
+            let me = this;
+            for (let i = 0; i < alignmentTypes.length; i++) {
+                let key = alignmentTypes[i] + " (resource)";
+                profile["tertiaryProperties"].push(key);
+                profile[key] = {};
+                profile[key]["@id"] = key;
+                profile[key]["@type"] = ["http://www.w3.org/2000/01/rdf-schema#Property"];
+                profile[key]["http://schema.org/rangeIncludes"] = [{"@id": "http://schema.org/URL"}];
+                profile[key]["http://www.w3.org/2000/01/rdf-schema#label"] = [{"@language": "en", "@value": key}];
+                profile[key]["http://www.w3.org/2000/01/rdf-schema#comment"] = [{"@language": "en", "@value": key}];
+                profile[key]["valuesIndexed"] = function() {
+                    return me.alignments[key];
+                };
+                profile[key]["remove"] = function(competency, id) {
+                    return me.removeResourceAlignment(id, competency, alignmentTypes[i]);
+                };
+                profile[key]["add"] = function(selectedCompetencyId, values) {
+                    return me.addResourceAlignments(selectedCompetencyId, key, values);
+                };
+                profile[key]["save"] = function() {};
+                profile[key]["update"] = function(value) {
+                    return me.updateResourceAlignments(key, value);
+                };
+                if (heading) {
+                    profile[key]["heading"] = heading;
+                }
+                profile[key]["resource"] = true;
+            }
+        },
         handleDoneLoading: function() {
             appLog("done loading");
             this.hierarchyIsdoneLoading = true;
@@ -1074,12 +1089,55 @@ export default {
                 }, appError);
             }
         },
-        removeResourceAlignment: async function(resourceId) {
+        /**
+         * Removes a resource's alignmentType alignment to competencyId (versioned or not). The
+         * resource keeps its other alignments; it is deleted only when none remain.
+         */
+        removeResourceAlignment: async function(resourceId, competencyId, alignmentType) {
             let c = await EcRepository.get(resourceId);
-            let me = this;
-            this.repo.deleteRegistered(c, function() {
-                const editorStore = useEditorStore();
-                editorStore.addEditsToUndo([{operation: "delete", obj: c}]);
+            if (!c) {
+                return;
+            }
+            const editorStore = useEditorStore();
+            const competency = EcRemoteLinkedData.trimVersionFromUrl(competencyId);
+            const isCompetency = (target) => typeof target === "string" && EcRemoteLinkedData.trimVersionFromUrl(target) === competency;
+            let initial = c.educationalAlignment == null ? [] : c.educationalAlignment;
+            if (!EcArray.isArray(initial)) {
+                initial = [initial];
+            }
+            let removed = false;
+            let remaining = [];
+            for (const alignment of initial) {
+                if (!alignment || alignment.alignmentType !== alignmentType) {
+                    remaining.push(alignment);
+                    continue;
+                }
+                const targets = EcArray.isArray(alignment.targetUrl) ? alignment.targetUrl : [alignment.targetUrl];
+                const kept = targets.filter((target) => !isCompetency(target));
+                if (kept.length === targets.length) {
+                    remaining.push(alignment);
+                    continue;
+                }
+                removed = true;
+                if (kept.length > 0) {
+                    remaining.push({...alignment, targetUrl: EcArray.isArray(alignment.targetUrl) ? kept : kept[0]});
+                }
+            }
+            if (!removed) {
+                editorStore.setRefreshAlignments(true);
+                return;
+            }
+            if (remaining.length === 0) {
+                this.repo.deleteRegistered(c, function() {
+                    editorStore.addEditsToUndo([{operation: "delete", obj: c}]);
+                    editorStore.setRefreshAlignments(true);
+                }, appError);
+                return;
+            }
+            const initialValue = JSON.parse(JSON.stringify(c.educationalAlignment));
+            c.educationalAlignment = remaining.length === 1 ? remaining[0] : remaining;
+            this.repo.saveTo(c, function() {
+                editorStore.addEditsToUndo([{operation: "update", id: c.shortId(), fieldChanged: ["educationalAlignment"], initialValue: [initialValue], changedValue: [c.educationalAlignment]}]);
                 editorStore.setRefreshAlignments(true);
             }, appError);
         },
