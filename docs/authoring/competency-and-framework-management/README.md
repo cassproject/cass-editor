@@ -68,6 +68,8 @@ You can construct a hierarchy of competencies by checking the box to the left of
 
 ![CAT Competency Framework Management - Add Children to Competencies](~@img/add-children-competencies.png)
 
+To add several competencies at once, click ***add from text*** and type or paste one competency per line, as in the Paste Text import: indent a line with spaces or tabs to place it under the line above it. The box counts the competencies and relations it will add as you type. They are added at the top level of the framework, or under the competency you've checked if you check one (***add from text*** is disabled while two or more are checked).
+
 ## Editing Frameworks and Competencies
 
 To edit a single competency or framework, hover over the item you want to edit and an edit icon will appear. Click the icon highlighted in red in the image below.

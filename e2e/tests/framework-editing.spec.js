@@ -1,4 +1,4 @@
-// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-13).
+// TEST-CASES.md §3 Framework viewing & editing (FW-01 … FW-14).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -665,7 +665,7 @@ test.describe('Framework viewing & editing', () => {
     });
 
     test.describe('FW-12 hierarchy toolbar stays put @P1', () => {
-        const ALL = ['add new', 'search to add', 'add child', 'Edit multiple', 'delete', 'Copy competency', 'Cut competency', 'Paste competency', 'Clear clipboard'];
+        const ALL = ['add new', 'search to add', 'add from text', 'add child', 'Edit multiple', 'delete', 'Copy competency', 'Cut competency', 'Paste competency', 'Clear clipboard'];
 
         /** Every toolbar button: its label (or title, for icon-only buttons), place and enabled state. */
         const toolbarState = (page) => hierarchyButtons(page).locator('button').evaluateAll((buttons) => buttons.map((b) => {
@@ -687,16 +687,16 @@ test.describe('Framework viewing & editing', () => {
             const [one, two] = [fw.competencies['Toolbar one'], fw.competencies['Toolbar two']];
             await openFramework(app, page, fw);
 
-            // Nothing checked: only the two add buttons apply.
+            // Nothing checked: only the add buttons apply.
             await expect.poll(async () => (await toolbarState(page)).map((b) => b.key)).toEqual(ALL);
             const layout = (await toolbarState(page)).map(({ key, x, y }) => ({ key, x, y }));
-            await expectToolbar(page, layout, ['add new', 'search to add']);
+            await expectToolbar(page, layout, ['add new', 'search to add', 'add from text']);
 
             // One checked: add child, delete, copy and cut.
             await check(page, one);
-            await expectToolbar(page, layout, ['add new', 'search to add', 'add child', 'delete', 'Copy competency', 'Cut competency']);
+            await expectToolbar(page, layout, ['add new', 'search to add', 'add from text', 'add child', 'delete', 'Copy competency', 'Cut competency']);
 
-            // Two checked: edit multiple; nothing that needs exactly one.
+            // Two checked: edit multiple; nothing that needs at most or exactly one.
             await check(page, two);
             await expectToolbar(page, layout, ['add new', 'search to add', 'Edit multiple']);
 
@@ -836,6 +836,111 @@ test.describe('Framework viewing & editing', () => {
             await modal.getByRole('button', { name: 'Close', exact: true }).click();
             await expect(modal).toHaveCount(0);
             await expect(editor(page)).toBeVisible();
+        });
+    });
+
+    test.describe('FW-14 add competencies from text @P1', () => {
+        const addFromText = (page) => hierarchyButtons(page).getByRole('button', { name: /add from text/i });
+        const textBox = (page) => dialog(page, 'Add competencies from text');
+        /** The top-level rows of the hierarchy. */
+        const topLevel = (page) => page.locator('.lode__hierarchy > ul.lode__hierarchy-ul > li');
+
+        /** What CaSS stored: the framework's competencies by name, and its "narrows" relations as "child -> parent". */
+        async function stored(app, fwId) {
+            const f = await app.fetchObject(fwId);
+            const competencies = await Promise.all([].concat(f.competency ?? []).map((c) => app.fetchObject(c)));
+            const relations = await Promise.all([].concat(f.relation ?? []).map((r) => app.fetchObject(r)));
+            const byName = Object.fromEntries(competencies.map((c) => [text(c.name), c]));
+            const narrows = relations.filter((r) => r && r.relationType === 'narrows').map((r) => `${r.source} -> ${r.target}`).sort();
+            return { byName, relations, narrows };
+        }
+        const idOf = (c) => c['@id'].replace(/\/\d+$/, '');
+
+        /** Opens "add from text", pastes the lines, checks the preview and adds them. */
+        async function addLines(page, lines, preview) {
+            await addFromText(page).click();
+            const add = textBox(page).getByRole('button', { name: /^\s*add\s*$/i });
+            await expect(add).toBeDisabled();
+            await textBox(page).locator('textarea').fill(lines.join('\n'));
+            await expect(textBox(page)).toContainText(preview);
+            await add.click();
+            await expect(textBox(page)).toHaveCount(0, { timeout: CREATE_TIMEOUT });
+        }
+
+        test('FW-14 pasted lines are added at the top level, indented lines under the line above @P1', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-14'), competencies: ['Existing'] });
+            await openFramework(app, page, fw);
+            const p = unique('FW-14 text');
+
+            await addFromText(page).click();
+            await expect(textBox(page)).toContainText(`added at the top level of ${fw.name}`);
+            await textBox(page).getByRole('button', { name: /^\s*cancel\s*$/i }).click();
+            await expect(textBox(page)).toHaveCount(0);
+            await addLines(page, [`${p} Parent`, ` ${p} Child`, `${p} Sibling`], '3 competencies and 1 relation will be added.');
+
+            // Stored: three new competencies and the one "narrows" relation, owned like other new ones.
+            await expect.poll(async () => (await competenciesOf(app, fw.id)).length).toBe(4);
+            const { byName, relations, narrows } = await stored(app, fw.id);
+            const [parent, child, sibling] = ['Parent', 'Child', 'Sibling'].map((n) => byName[`${p} ${n}`]);
+            for (const c of [parent, child, sibling]) {
+                expect(c, 'a pasted competency, stored without its indentation').toBeTruthy();
+                expect(c.owner).toContain(await app.publicKey());
+            }
+            expect(narrows).toEqual([`${idOf(child)} -> ${idOf(parent)}`]);
+            expect(relations[0].owner).toContain(await app.publicKey());
+
+            // Shown: the parent and sibling at the top level after the existing competency, the child under the parent.
+            await expect(childList(page, idOf(parent)).locator(':scope > li')).toContainText(`${p} Child`);
+            await expect(topLevel(page)).toHaveCount(3);
+            await expect(topLevel(page).nth(1)).toHaveAttribute('id', idOf(parent));
+            await expect(topLevel(page).nth(2)).toHaveAttribute('id', idOf(sibling));
+            await expect(itemCount(page)).toContainText('4 items');
+
+            await reloadFramework(app, page, fw);
+            await expect(childList(page, idOf(parent)).locator(':scope > li')).toContainText(`${p} Child`);
+            await expect(topLevel(page)).toHaveCount(3);
+        });
+
+        test('FW-14 with one competency checked, the pasted lines go under it @P1', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-14 under'), competencies: ['Target', 'Other'] });
+            const target = fw.competencies.Target;
+            await openFramework(app, page, fw);
+            const p = unique('FW-14 under text');
+
+            await check(page, target);
+            await addFromText(page).click();
+            await expect(textBox(page)).toContainText('added under Target');
+            await textBox(page).getByRole('button', { name: /^\s*cancel\s*$/i }).click();
+            // Each top-level line also narrows the checked competency: 1 + 2 relations.
+            await addLines(page, [`${p} Parent`, `\t${p} Child`, `${p} Sibling`], '3 competencies and 3 relations will be added.');
+
+            await expect.poll(async () => (await competenciesOf(app, fw.id)).length).toBe(5);
+            const { byName, narrows } = await stored(app, fw.id);
+            const [parent, child, sibling] = ['Parent', 'Child', 'Sibling'].map((n) => idOf(byName[`${p} ${n}`]));
+            expect(narrows).toEqual([`${child} -> ${parent}`, `${parent} -> ${target}`, `${sibling} -> ${target}`].sort());
+
+            const under = childList(page, target).locator(':scope > li');
+            await expect(under).toHaveCount(2);
+            await expect(under.nth(0)).toHaveAttribute('id', parent);
+            await expect(under.nth(1)).toHaveAttribute('id', sibling);
+            await expect(childList(page, parent).locator(':scope > li')).toHaveAttribute('id', child);
+            await expect(topLevel(page)).toHaveCount(2);
+
+            await reloadFramework(app, page, fw);
+            await expect(childList(page, target).locator(':scope > li')).toHaveCount(2);
+            await expect(childList(page, parent).locator(':scope > li')).toHaveAttribute('id', child);
+        });
+
+        test('FW-14 a user who cannot edit the framework does not get "add from text" @P1', async ({ app, page, account }) => {
+            await app.login(account);
+            const fw = await app.seedFramework({ name: unique('FW-14 read-only'), foreign: true, competencies: ['Not mine'] });
+            await app.waitIndexed(`@id:"${fw.id}"`);
+            await openFramework(app, page, fw);
+            await expect(page.locator('.lode__hierarchy').getByText('Not mine').first()).toBeVisible();
+            await expect(addFromText(page)).toHaveCount(0);
+            await expect(page.getByText(/add from text/i)).toHaveCount(0);
         });
     });
 });

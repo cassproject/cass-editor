@@ -52,6 +52,7 @@ export default {
         'SupportedImportDetails': defineAsyncComponent(() => import('@/components/modalContent/SupportedImportDetails.vue')),
         'Single': defineAsyncComponent(() => import('@/components/modalContent/Single.vue')),
         'AddDirectory': defineAsyncComponent(() => import('@/components/modalContent/AddDirectory.vue')),
+        'AddCompetenciesFromText': defineAsyncComponent(() => import('@/components/modalContent/AddCompetenciesFromText.vue')),
         'DeleteConfigurationConfirm': defineAsyncComponent(() => import('@/components/modalContent/DeleteConfigurationConfirm.vue')),
         'FrameworkConfiguration': defineAsyncComponent(() => import('@/components/modalContent/FrameworkConfiguration.vue')),
         'DeleteCompetencyConfirm': defineAsyncComponent(() => import('@/components/modalContent/DeleteCompetencyConfirm.vue')),
