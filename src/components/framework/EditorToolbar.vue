@@ -5,57 +5,54 @@
         <div class="container">
             <div class="columns is-mobile">
                 <!-- view options -->
-                <!-- primary -->
                 <div class="column is-narrow">
-                    <div class="buttons">
+                    <div class="buttons detail-levels">
+                        <!-- primary / secondary / tertiary: hovering or focusing one says what it shows -->
                         <div
-                            title="View only primary properties"
-                            @click="changeProperties('primary')"
-                            :class="activeView === 'primary' ? 'has-text-primary' : 'has-text-dark'"
-                            class="button is-text has-text-dark ">
-                            <span class="icon">
-                                <i class="fas fa-check-square" />
-                            </span>
-                            <span class="is-hidden-touch">{{ ceasnDataFields ? "Low Detail" : "Primary" }}</span>
-                            <span class="is-hidden-desktop">1st</span>
-                        </div>
-                        <!-- secondary -->
-                        <div
-                            title="View primary and secondary properties"
-                            @click="changeProperties('secondary')"
-                            :class="activeView === 'secondary' ? 'has-text-primary' : 'has-text-dark'"
-                            class="button is-text ">
-                            <span
-                                v-if="activeView === 'primary'"
-                                class="icon">
-                                <i class="fas fa-square" />
-                            </span>
-                            <span
-                                v-else
-                                class="icon">
-                                <i class="fas fa-check-square" />
-                            </span>
-                            <span class="is-hidden-touch">{{ ceasnDataFields ? "Moderate Detail" : "Secondary" }}</span>
-                            <span class="is-hidden-desktop">2nd</span>
-                        </div>
-                        <!-- tertiary -->
-                        <div
-                            title="View all properties"
-                            :class="activeView === 'tertiary' ? 'has-text-primary' : 'has-text-dark'"
-                            @click="changeProperties('tertiary')"
-                            class="button is-text ">
-                            <span
-                                v-if="activeView === 'tertiary'"
-                                class="icon">
-                                <i class="fas fa-check-square" />
-                            </span>
-                            <span
-                                v-else
-                                class="icon">
-                                <i class="fas fa-square" />
-                            </span>
-                            <span class="is-hidden-touch">{{ ceasnDataFields ? "High Detail" : "Tertiary" }}</span>
-                            <span class="is-hidden-desktop">3rd</span>
+                            v-for="detail in detailLevels"
+                            :key="detail.level"
+                            class="detail-level"
+                            :class="{'is-dismissed': dismissedDetailLevel === detail.level}"
+                            @mouseenter="dismissedDetailLevel = null"
+                            @focusin="dismissedDetailLevel = null"
+                            @keydown.esc="dismissedDetailLevel = detail.level">
+                            <button
+                                type="button"
+                                :id="'detail-level-' + detail.level"
+                                :aria-pressed="activeView === detail.level ? 'true' : 'false'"
+                                :aria-describedby="'detail-level-info-' + detail.level"
+                                @click="changeProperties(detail.level)"
+                                :class="activeView === detail.level ? 'has-text-primary' : 'has-text-dark'"
+                                class="button is-text">
+                                <span
+                                    class="icon"
+                                    aria-hidden="true">
+                                    <i :class="detail.checked ? 'fas fa-check-square' : 'fas fa-square'" />
+                                </span>
+                                <span class="is-hidden-touch">{{ detail.name }}</span>
+                                <span class="is-hidden-desktop">{{ detail.shortName }}</span>
+                            </button>
+                            <div
+                                :id="'detail-level-info-' + detail.level"
+                                role="tooltip"
+                                class="detail-level__info">
+                                <p class="detail-level__summary">
+                                    {{ detail.summary }}
+                                </p>
+                                <dl v-if="detail.groups.length">
+                                    <template
+                                        v-for="group in detail.groups"
+                                        :key="group.title">
+                                        <dt>{{ group.title }}</dt>
+                                        <dd>{{ group.labels.length ? group.labels.join(', ') : 'No additional properties' }}</dd>
+                                    </template>
+                                </dl>
+                                <p
+                                    v-if="detail.groups.length"
+                                    class="detail-level__note">
+                                    Properties without a value are not shown.
+                                </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -274,6 +271,7 @@ import {useUserStore} from '@/stores/user';
 import {useLodeStore} from '@/stores/lode';
 import {useFeaturesEnabledStore} from '@/stores/featuresEnabled';
 import {useEditorStore} from '@/stores/editor';
+import {DETAIL_LEVELS, propertiesByDetailLevel} from '@/utils/detailLevels.js';
 export default {
     name: 'EditorToolbar',
     mixins: [ common, cassUtil ],
@@ -281,6 +279,24 @@ export default {
         properties: {
             type: String,
             default: 'primary'
+        },
+        // The profiles the view displays its container (e.g. the framework) and its items (e.g. the
+        // competencies) with; the detail level buttons list the properties each level shows.
+        frameworkProfile: {
+            type: Object,
+            default: null
+        },
+        competencyProfile: {
+            type: Object,
+            default: null
+        },
+        frameworkProfileName: {
+            type: String,
+            default: 'Framework'
+        },
+        competencyProfileName: {
+            type: String,
+            default: 'Competencies'
         }
     },
     data() {
@@ -292,7 +308,9 @@ export default {
             editsFinishedCounter: 0,
             totalEditsCounter: 0,
             privateFramework: false,
-            getConfigurationName: 'No Configuration'
+            getConfigurationName: 'No Configuration',
+            // The detail level whose information was closed with Escape.
+            dismissedDetailLevel: null
         };
     },
     methods: {
@@ -573,6 +591,35 @@ export default {
     },
 
     computed: {
+        detailLevels() {
+            const names = this.ceasnDataFields ? ['Low Detail', 'Moderate Detail', 'High Detail'] : ['Primary', 'Secondary', 'Tertiary'];
+            const fallbackSummaries = ['View only primary properties', 'View primary and secondary properties', 'View all properties'];
+            const options = {conceptMode: useEditorStore().conceptMode === true, ceasn: this.ceasnDataFields};
+            const profiles = [
+                {name: this.frameworkProfileName, levels: propertiesByDetailLevel(this.frameworkProfile, options)},
+                {name: this.competencyProfileName, levels: propertiesByDetailLevel(this.competencyProfile, options)}
+            ].filter((profile) => profile.levels);
+            const activeIndex = DETAIL_LEVELS.indexOf(this.activeView);
+            return DETAIL_LEVELS.map((level, i) => {
+                let groups = profiles.map((profile) => ({title: profile.name, labels: profile.levels[level]}));
+                // One list when both say the same.
+                if (groups.length === 2 && groups[0].labels.join('\n') === groups[1].labels.join('\n')) {
+                    groups = [{title: groups[0].title + ' and ' + groups[1].title.toLowerCase(), labels: groups[0].labels}];
+                }
+                let summary = fallbackSummaries[i];
+                if (groups.length) {
+                    summary = i === 0 ? names[i] + ' shows:' : names[i] + ' shows everything in ' + names[i - 1] + ', plus:';
+                }
+                return {
+                    level,
+                    name: names[i],
+                    shortName: ['1st', '2nd', '3rd'][i],
+                    checked: i <= activeIndex,
+                    summary,
+                    groups
+                };
+            });
+        },
         showAddComments() {
             if (useEditorStore().conceptMode === true) {
                 return false;
@@ -747,6 +794,46 @@ export default {
     }
     .fet_view-options {
 
+    }
+    .detail-level {
+        position: relative;
+        &:not(:last-child) {
+            margin-right: .5rem;
+        }
+        .button {
+            margin-right: 0;
+        }
+    }
+    .detail-level__info {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 40;
+        width: max-content;
+        max-width: 24rem;
+        padding: .75rem 1rem;
+        background-color: white;
+        border: 1px solid rgba($dark, .3);
+        border-radius: 4px;
+        box-shadow: 0 .5em 1em -.125em rgba($dark, .2);
+        color: $dark;
+        font-size: .875rem;
+        text-align: left;
+        white-space: normal;
+        dt {
+            font-weight: 600;
+            margin-top: .5rem;
+        }
+        .detail-level__note {
+            margin-top: .5rem;
+            font-style: italic;
+        }
+    }
+    /* Shown while the button is hovered or has keyboard focus, until Escape closes it. */
+    .detail-level:hover:not(.is-dismissed) .detail-level__info,
+    .detail-level:has(.button:focus-visible):not(.is-dismissed) .detail-level__info {
+        display: block;
     }
     .vl {
         border-right:1px solid rgba($dark, .3);

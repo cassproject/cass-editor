@@ -1,4 +1,4 @@
-// TEST-CASES.md §10 Configurations (CFG-01 … CFG-08).
+// TEST-CASES.md §10 Configurations (CFG-01 … CFG-09).
 import { test, expect, unique, problems } from '../support/fixtures.js';
 import { randomId } from '../support/app.js';
 import { cassAtLeast } from '../support/env.js';
@@ -627,5 +627,85 @@ test.describe('Configurations', () => {
         expect(problems(log)).toEqual([]);
         // The list may still be searching when the page closes.
         await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+
+    test('CFG-09 detail level information lists the configuration\'s properties @P2', async ({ app, page, account, console: log }) => {
+        await app.login(account);
+        const name = unique('CFG-09 config');
+        // Spread the template's properties over the three levels. Only labels and level lists change
+        // (a new property would hit the configuration index's field limit before CaSS 1.7.18).
+        const { frameworkConfig, competencyConfig } = configurationData({ name });
+        const CLASSIFICATION = CONTEXT + 'classification';
+        const MARKINGS = CONTEXT + 'markings';
+        const relabel = (config, key, text, priority) => {
+            config[key]['http://www.w3.org/2000/01/rdf-schema#label'] = [{ '@language': 'en', '@value': text }];
+            config[key].priority = priority;
+        };
+        Object.assign(frameworkConfig, {
+            primaryProperties: ['http://schema.org/name', 'http://schema.org/description'],
+            secondaryProperties: ['@id', CLASSIFICATION],
+            tertiaryProperties: [MARKINGS],
+        });
+        relabel(frameworkConfig, CLASSIFICATION, 'E2E framework tier two', 'secondary');
+        relabel(frameworkConfig, MARKINGS, 'E2E framework tier three', 'tertiary');
+        Object.assign(competencyConfig, {
+            primaryProperties: ['http://schema.org/name', 'http://schema.org/description'],
+            secondaryProperties: [MARKINGS, 'http://purl.org/dc/terms/type'],
+            tertiaryProperties: [CLASSIFICATION, '@id'],
+        });
+        relabel(competencyConfig, MARKINGS, 'E2E competency tier two', 'secondary');
+        relabel(competencyConfig, CLASSIFICATION, 'E2E competency tier three', 'tertiary');
+        const configId = await seedConfiguration(page, { name, overrides: { frameworkConfig, competencyConfig } });
+        const framework = await seedFramework(page, { name: unique('CFG-09 framework'), competencies: ['Detailed'], configuration: configId });
+        await openFramework(app, framework.id);
+        await expect(toolbarConfig(page)).toContainText(name, { timeout: 30_000 });
+
+        const toolbar = page.locator('#framework-editor-toolbar');
+        const levelButton = (level) => toolbar.getByRole('button', { name: new RegExp(`^\\s*${level}\\s*$`, 'i') });
+        const info = (level) => page.locator(`#detail-level-info-${level.toLowerCase()}`);
+        /** The properties a level's information lists for the framework or the competencies. */
+        const listed = (level, group) => info(level).locator('dt', { hasText: new RegExp(`^${group}$`) }).locator('xpath=following-sibling::dd[1]');
+
+        // Hovering a level says what it shows.
+        await levelButton('Primary').hover();
+        await expect(info('Primary')).toBeVisible();
+        await expect(info('Primary')).toContainText('Primary shows:');
+        await expect(listed('Primary', 'Framework')).toHaveText('Framework Name, Framework Description');
+        await expect(listed('Primary', 'Competencies')).toHaveText('Competency Name, Competency Description');
+
+        await levelButton('Secondary').hover();
+        await expect(info('Primary')).toBeHidden();
+        await expect(info('Secondary')).toBeVisible();
+        await expect(info('Secondary')).toContainText('Secondary shows everything in Primary, plus:');
+        await expect(listed('Secondary', 'Framework')).toHaveText('Framework ID, E2E framework tier two');
+        // The configuration's levels are added to the competencies' second level.
+        await expect(listed('Secondary', 'Competencies')).toHaveText('E2E competency tier two, Competency Type, Level of the competency');
+
+        await levelButton('Tertiary').hover();
+        await expect(info('Tertiary')).toBeVisible();
+        await expect(listed('Tertiary', 'Framework')).toHaveText('E2E framework tier three');
+        // Relations (but not "narrows", which is the hierarchy itself) and resource alignments are added
+        // to the competencies' third level.
+        const tertiary = listed('Tertiary', 'Competencies');
+        await expect(tertiary).toContainText(/^E2E competency tier three, Competency ID, /);
+        await expect(tertiary).toContainText('requires');
+        await expect(tertiary).toContainText('teaches (resource)');
+        await expect(tertiary).not.toContainText('narrows');
+
+        // Keyboard users reach it too: the buttons are focusable and describe themselves with it.
+        await page.mouse.move(0, 0);
+        await expect(info('Tertiary')).toBeHidden();
+        await expect(levelButton('Secondary')).toHaveAccessibleDescription(/E2E framework tier two.*E2E competency tier two/);
+        await levelButton('Primary').focus();
+        await page.keyboard.press('Tab');
+        await expect(levelButton('Secondary')).toBeFocused();
+        await expect(info('Secondary')).toBeVisible();
+        // Escape closes it; Enter still switches the level.
+        await page.keyboard.press('Escape');
+        await expect(info('Secondary')).toBeHidden();
+        await page.keyboard.press('Enter');
+        await expect(levelButton('Secondary')).toHaveClass(/has-text-primary/);
+        await expect(levelButton('Secondary')).toHaveAttribute('aria-pressed', 'true');
+        expect(problems(log)).toEqual([]);
     });
 });

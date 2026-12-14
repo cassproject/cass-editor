@@ -7,6 +7,10 @@
             class="framework-content">
             <FrameworkEditorToolbar
                 :properties="properties"
+                :frameworkProfile="conceptSchemeProfile"
+                :competencyProfile="conceptProfile"
+                frameworkProfileName="Concept scheme"
+                competencyProfileName="Concepts"
                 @change-properties="changeProperties"
                 @show-export-modal="onOpenExportModal" />
             <div class="framework-wrapper">

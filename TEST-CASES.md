@@ -462,6 +462,18 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   the stored category order (new categories after it, unused ones dropped), so
   the groups do not reorder when the config is opened again.
 
+### CFG-09 — Detail level information (P2)
+1. Use a config whose framework and competency properties are spread over the
+   primary, secondary and tertiary levels (with levels and relationships
+   enabled); open a framework using it.
+2. Hover each of the toolbar's "primary / secondary / tertiary" (CTDL-ASN:
+   "low / moderate / high detail") buttons; then Tab to one and press Escape.
+- **Expected:** Each button shows what that level adds, as the property labels
+  of the config, separately for the framework and the competencies (the
+  config's level and relationship types included, "narrows" excluded). The
+  same information appears on keyboard focus, is the button's accessible
+  description, and closes with Escape.
+
 ---
 
 ## 11. Assertions
