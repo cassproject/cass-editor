@@ -1468,8 +1468,19 @@
                                     <th><abbr title="delete" /><i class="fa fa-trash" /></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody
+                                v-for="category in propertyTableCategories.framework"
+                                :key="category">
+                                <tr class="property-category">
+                                    <th
+                                        colspan="8"
+                                        scope="rowgroup"
+                                        :class="{ 'is-uncategorized': !category }">
+                                        {{ category || 'No category' }}
+                                    </th>
+                                </tr>
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.fwkIdHeading) === category"
                                     propertyParent="framework"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="id"
@@ -1485,6 +1496,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.fwkNameHeading) === category"
                                     propertyParent="framework"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="name"
@@ -1500,6 +1512,7 @@
                                     :enforcePrimary="true"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.fwkDescHeading) === category"
                                     propertyParent="framework"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="description"
@@ -1515,6 +1528,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.fwkClassHeading) === category"
                                     propertyParent="framework"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="classification"
@@ -1530,6 +1544,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.fwkMarkingsHeading) === category"
                                     propertyParent="framework"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="markings"
@@ -1544,26 +1559,29 @@
                                     :enforceNotRequired="false"
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
-                                <FrameworkCompetencyPropertyListItem
+                                <template
                                     v-for="(prop,idx) in config.fwkCustomProperties"
-                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
-                                    propertyParent="framework"
-                                    headingSuggestionsId="configuration-display-categories"
-                                    :property="prop.propertyName"
-                                    :label="prop.label"
-                                    :description="prop.description"
-                                    :required="prop.required"
-                                    :priority="prop.priority"
-                                    :heading="prop.heading"
-                                    :custom="true"
-                                    :readOnly="readOnly"
-                                    :enforceRequired="false"
-                                    :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
-                                    :enforcePrimary="false"
-                                    :propertyIndex="idx"
-                                    @change="updateFrameworkCompetencyProperty"
-                                    @manage="manageCustomFrameworkCompetencyProperty"
-                                    @delete="deleteCustomFrameworkCompetencyProperty" />
+                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading">
+                                    <FrameworkCompetencyPropertyListItem
+                                        v-if="categoryOf(prop.heading) === category"
+                                        propertyParent="framework"
+                                        headingSuggestionsId="configuration-display-categories"
+                                        :property="prop.propertyName"
+                                        :label="prop.label"
+                                        :description="prop.description"
+                                        :required="prop.required"
+                                        :priority="prop.priority"
+                                        :heading="prop.heading"
+                                        :custom="true"
+                                        :readOnly="readOnly"
+                                        :enforceRequired="false"
+                                        :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
+                                        :enforcePrimary="false"
+                                        :propertyIndex="idx"
+                                        @change="updateFrameworkCompetencyProperty"
+                                        @manage="manageCustomFrameworkCompetencyProperty"
+                                        @delete="deleteCustomFrameworkCompetencyProperty" />
+                                </template>
                             </tbody>
                         </table>
                     </div>
@@ -1614,8 +1632,19 @@
                                     <th><abbr title="delete"><i class="fa fa-trash" /></abbr></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody
+                                v-for="category in propertyTableCategories.competency"
+                                :key="category">
+                                <tr class="property-category">
+                                    <th
+                                        colspan="8"
+                                        scope="rowgroup"
+                                        :class="{ 'is-uncategorized': !category }">
+                                        {{ category || 'No category' }}
+                                    </th>
+                                </tr>
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compIdHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="id"
@@ -1631,6 +1660,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compNameHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="name"
@@ -1646,6 +1676,7 @@
                                     :enforcePrimary="true"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compDescHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="description"
@@ -1661,6 +1692,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compTypeHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="type"
@@ -1676,6 +1708,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compClassHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="classification"
@@ -1691,6 +1724,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.compMarkingsHeading) === category"
                                     propertyParent="competency"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="markings"
@@ -1705,26 +1739,29 @@
                                     :enforceNotRequired="false"
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
-                                <FrameworkCompetencyPropertyListItem
+                                <template
                                     v-for="(prop,idx) in config.compCustomProperties"
-                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
-                                    propertyParent="competency"
-                                    headingSuggestionsId="configuration-display-categories"
-                                    :property="prop.propertyName"
-                                    :label="prop.label"
-                                    :description="prop.description"
-                                    :required="prop.required"
-                                    :priority="prop.priority"
-                                    :heading="prop.heading"
-                                    :custom="true"
-                                    :readOnly="readOnly"
-                                    :enforceRequired="false"
-                                    :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
-                                    :enforcePrimary="false"
-                                    :propertyIndex="idx"
-                                    @change="updateFrameworkCompetencyProperty"
-                                    @manage="manageCustomFrameworkCompetencyProperty"
-                                    @delete="deleteCustomFrameworkCompetencyProperty" />
+                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading">
+                                    <FrameworkCompetencyPropertyListItem
+                                        v-if="categoryOf(prop.heading) === category"
+                                        propertyParent="competency"
+                                        headingSuggestionsId="configuration-display-categories"
+                                        :property="prop.propertyName"
+                                        :label="prop.label"
+                                        :description="prop.description"
+                                        :required="prop.required"
+                                        :priority="prop.priority"
+                                        :heading="prop.heading"
+                                        :custom="true"
+                                        :readOnly="readOnly"
+                                        :enforceRequired="false"
+                                        :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
+                                        :enforcePrimary="false"
+                                        :propertyIndex="idx"
+                                        @change="updateFrameworkCompetencyProperty"
+                                        @manage="manageCustomFrameworkCompetencyProperty"
+                                        @delete="deleteCustomFrameworkCompetencyProperty" />
+                                </template>
                             </tbody>
                         </table>
                     </div>
@@ -2366,8 +2403,19 @@
                                     <th><abbr title="delete" /><i class="fa fa-trash" /></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody
+                                v-for="category in propertyTableCategories.taxonomy"
+                                :key="category">
+                                <tr class="property-category">
+                                    <th
+                                        colspan="8"
+                                        scope="rowgroup"
+                                        :class="{ 'is-uncategorized': !category }">
+                                        {{ category || 'No category' }}
+                                    </th>
+                                </tr>
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyIdHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="id"
@@ -2383,6 +2431,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyNameHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="name"
@@ -2398,6 +2447,7 @@
                                     :enforcePrimary="true"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyDescHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="description"
@@ -2413,6 +2463,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyCreatorHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="creator"
@@ -2428,6 +2479,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyPublisherHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="publisher"
@@ -2443,6 +2495,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyPubNameHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="publisherName"
@@ -2458,6 +2511,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomyLangHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="language"
@@ -2473,6 +2527,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonomySourceHeading) === category"
                                     propertyParent="taxonomy"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="source"
@@ -2487,26 +2542,29 @@
                                     :enforceNotRequired="false"
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
-                                <FrameworkCompetencyPropertyListItem
+                                <template
                                     v-for="(prop,idx) in config.taxonomyCustomProperties"
-                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
-                                    propertyParent="taxonomy"
-                                    headingSuggestionsId="configuration-display-categories"
-                                    :property="prop.propertyName"
-                                    :label="prop.label"
-                                    :description="prop.description"
-                                    :required="prop.required"
-                                    :priority="prop.priority"
-                                    :heading="prop.heading"
-                                    :custom="true"
-                                    :readOnly="readOnly"
-                                    :enforceRequired="false"
-                                    :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
-                                    :enforcePrimary="false"
-                                    :propertyIndex="idx"
-                                    @change="updateFrameworkCompetencyProperty"
-                                    @manage="manageCustomFrameworkCompetencyProperty"
-                                    @delete="deleteCustomFrameworkCompetencyProperty" />
+                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading">
+                                    <FrameworkCompetencyPropertyListItem
+                                        v-if="categoryOf(prop.heading) === category"
+                                        propertyParent="taxonomy"
+                                        headingSuggestionsId="configuration-display-categories"
+                                        :property="prop.propertyName"
+                                        :label="prop.label"
+                                        :description="prop.description"
+                                        :required="prop.required"
+                                        :priority="prop.priority"
+                                        :heading="prop.heading"
+                                        :custom="true"
+                                        :readOnly="readOnly"
+                                        :enforceRequired="false"
+                                        :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
+                                        :enforcePrimary="false"
+                                        :propertyIndex="idx"
+                                        @change="updateFrameworkCompetencyProperty"
+                                        @manage="manageCustomFrameworkCompetencyProperty"
+                                        @delete="deleteCustomFrameworkCompetencyProperty" />
+                                </template>
                             </tbody>
                         </table>
                     </div>
@@ -2555,8 +2613,19 @@
                                     <th><abbr title="delete" /><i class="fa fa-trash" /></th>
                                 </tr>
                             </thead>
-                            <tbody>
+                            <tbody
+                                v-for="category in propertyTableCategories.taxon"
+                                :key="category">
+                                <tr class="property-category">
+                                    <th
+                                        colspan="8"
+                                        scope="rowgroup"
+                                        :class="{ 'is-uncategorized': !category }">
+                                        {{ category || 'No category' }}
+                                    </th>
+                                </tr>
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonIdHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="id"
@@ -2572,6 +2641,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonNameHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="prefLabel"
@@ -2587,6 +2657,7 @@
                                     :enforcePrimary="true"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonDescHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="definition"
@@ -2602,6 +2673,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonNotationHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="notation"
@@ -2617,6 +2689,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonAltLabelHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="altLabel"
@@ -2632,6 +2705,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonHiddenLabelHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="hiddenLabel"
@@ -2647,6 +2721,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonNoteHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="note"
@@ -2662,6 +2737,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonBroaderHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="broader"
@@ -2677,6 +2753,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonNarrowerHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="narrower"
@@ -2692,6 +2769,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonBroadMatchHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="broadMatch"
@@ -2707,6 +2785,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonCloseMatchHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="closeMatch"
@@ -2722,6 +2801,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonExactMatchHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="exactMatch"
@@ -2737,6 +2817,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonNarrowMatchHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="narrowMatch"
@@ -2752,6 +2833,7 @@
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
                                 <FrameworkCompetencyPropertyListItem
+                                    v-if="categoryOf(config.taxonRelatedHeading) === category"
                                     propertyParent="taxon"
                                     headingSuggestionsId="configuration-display-categories"
                                     property="related"
@@ -2766,26 +2848,29 @@
                                     :enforceNotRequired="true"
                                     :enforcePrimary="false"
                                     @change="updateFrameworkCompetencyProperty" />
-                                <FrameworkCompetencyPropertyListItem
+                                <template
                                     v-for="(prop,idx) in config.taxonCustomProperties"
-                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading"
-                                    propertyParent="taxon"
-                                    headingSuggestionsId="configuration-display-categories"
-                                    :property="prop.propertyName"
-                                    :label="prop.label"
-                                    :description="prop.description"
-                                    :required="prop.required"
-                                    :priority="prop.priority"
-                                    :heading="prop.heading"
-                                    :custom="true"
-                                    :readOnly="readOnly"
-                                    :enforceRequired="false"
-                                    :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
-                                    :enforcePrimary="false"
-                                    :propertyIndex="idx"
-                                    @change="updateFrameworkCompetencyProperty"
-                                    @manage="manageCustomFrameworkCompetencyProperty"
-                                    @delete="deleteCustomFrameworkCompetencyProperty" />
+                                    :key="prop.propertyName + '_' + prop.label + '_' + prop.description + '_' + prop.required + '_' + prop.priority + '_' +prop.heading">
+                                    <FrameworkCompetencyPropertyListItem
+                                        v-if="categoryOf(prop.heading) === category"
+                                        propertyParent="taxon"
+                                        headingSuggestionsId="configuration-display-categories"
+                                        :property="prop.propertyName"
+                                        :label="prop.label"
+                                        :description="prop.description"
+                                        :required="prop.required"
+                                        :priority="prop.priority"
+                                        :heading="prop.heading"
+                                        :custom="true"
+                                        :readOnly="readOnly"
+                                        :enforceRequired="false"
+                                        :enforceNotRequired="shouldEnforceNotRequired(prop.range)"
+                                        :enforcePrimary="false"
+                                        :propertyIndex="idx"
+                                        @change="updateFrameworkCompetencyProperty"
+                                        @manage="manageCustomFrameworkCompetencyProperty"
+                                        @delete="deleteCustomFrameworkCompetencyProperty" />
+                                </template>
                             </tbody>
                         </table>
                     </div>
@@ -4192,6 +4277,20 @@ export default {
             else if (propertyParent.equals('taxon')) this.updateTaxonProperty(propertyName, field, newValue);
             else if (propertyParent.equals('competency')) this.updateCompetencyProperty(propertyName, field, newValue);
         },
+        // The display category a property table row is grouped under ("" for none). Saving trims
+        // headings, so " General" and "General" are one category.
+        categoryOf(heading) {
+            return typeof heading === 'string' ? heading.trim() : '';
+        },
+        // The distinct categories of headings (a table's rows, in table order): those in
+        // storedOrder first, in its order, then the others as first seen, then "" if a row has none.
+        orderCategories(headings, storedOrder) {
+            const used = headings.map((heading) => this.categoryOf(heading));
+            const named = Array.isArray(storedOrder) ? storedOrder.map((heading) => this.categoryOf(heading)) : [];
+            const ordered = [...new Set([...named, ...used])].filter((category) => category !== '' && used.includes(category));
+            if (used.includes('')) ordered.push('');
+            return ordered;
+        },
         updateRelationshipProperty: function(relationship, field, newValue) {
             this.config.relationships[relationship][field] = newValue;
         },
@@ -4412,6 +4511,35 @@ export default {
             }
             return [...categories].sort((a, b) => a.localeCompare(b));
         },
+        // The display categories each property table is grouped by, in display order: the order of
+        // the configuration's stored "headings" (as the framework editor shows them), then any
+        // other category in table order, then "" (no category) last. Only categories that one of
+        // the table's rows uses are listed. Each row is shown under categoryOf(its heading).
+        propertyTableCategories() {
+            const c = this.config || {};
+            const custom = (props) => Array.isArray(props) ? props.map((prop) => prop && prop.heading) : [];
+            return {
+                framework: this.orderCategories([
+                    c.fwkIdHeading, c.fwkNameHeading, c.fwkDescHeading, c.fwkClassHeading, c.fwkMarkingsHeading,
+                    ...custom(c.fwkCustomProperties)
+                ], c.fwkHeadingOrder),
+                competency: this.orderCategories([
+                    c.compIdHeading, c.compNameHeading, c.compDescHeading, c.compTypeHeading, c.compClassHeading,
+                    c.compMarkingsHeading, ...custom(c.compCustomProperties)
+                ], c.compHeadingOrder),
+                taxonomy: this.orderCategories([
+                    c.taxonomyIdHeading, c.taxonomyNameHeading, c.taxonomyDescHeading, c.taxonomyCreatorHeading,
+                    c.taxonomyPublisherHeading, c.taxonomyPubNameHeading, c.taxonomyLangHeading, c.taxonomySourceHeading,
+                    ...custom(c.taxonomyCustomProperties)
+                ], c.taxonomyHeadingOrder),
+                taxon: this.orderCategories([
+                    c.taxonIdHeading, c.taxonNameHeading, c.taxonDescHeading, c.taxonNotationHeading,
+                    c.taxonAltLabelHeading, c.taxonHiddenLabelHeading, c.taxonNoteHeading, c.taxonBroaderHeading,
+                    c.taxonNarrowerHeading, c.taxonBroadMatchHeading, c.taxonCloseMatchHeading, c.taxonExactMatchHeading,
+                    c.taxonNarrowMatchHeading, c.taxonRelatedHeading, ...custom(c.taxonCustomProperties)
+                ], c.taxonHeadingOrder)
+            };
+        },
         isSetInstanceDisabled() {
             if (!this.defaultConfigId) { // if there is no default instance set
                 return false;
@@ -4515,6 +4643,16 @@ export default {
     }
     .listHdr {
         font-weight: bold;
+    }
+    // Display category header of a group of property table rows.
+    .property-category th {
+        background-color: $lightest-grey-color;
+        font-weight: bold;
+    }
+    .property-category th.is-uncategorized {
+        color: $grey-color;
+        font-style: italic;
+        font-weight: normal;
     }
     .selectBox {
         min-height: 20rem;

@@ -28,6 +28,9 @@
                 <span v-else-if="rightAsideContent === 'Comments'">
                     Comments
                 </span>
+                <span v-else-if="rightAsideContent === 'Versions'">
+                    Version history
+                </span>
             </div>
         </div>
         <slot name="right-aside-content">

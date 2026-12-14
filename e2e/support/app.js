@@ -174,6 +174,9 @@ export class App {
     /** Reads an object from CaSS as the logged-in user. */
     async fetchObject(id) {
         return await this.page.evaluate(async (id) => {
+            // Read what CaSS stored, not the editor's cached copy: a search that lags a delete can
+            // put the deleted object back in the cache.
+            delete EcRepository.cache[id];
             const o = await EcRepository.get(id);
             return o == null ? null : JSON.parse(o.toJson());
         }, id);

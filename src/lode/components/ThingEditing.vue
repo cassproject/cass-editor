@@ -236,6 +236,16 @@
                             <i class="fa fa-file-export" />
                         </span>
                     </div>
+                    <!-- version history (read-only) -->
+                    <div
+                        v-if="!isSearching && shortType === 'Competency' && !newFramework"
+                        @click.stop="openVersionHistory"
+                        title="View version history"
+                        class="button is-outlined is-info">
+                        <span class="is-small icon">
+                            <i class="fa fa-history" />
+                        </span>
+                    </div>
 
                     <div
                         v-if="!showAddPropertyContent && (view === 'framework' || view === 'concept') && hasAdditionalProperty"
@@ -1032,6 +1042,14 @@ export default {
         Do not use plugin modal anymore, this has been updated for
         template based modals
         */
+        openVersionHistory() {
+            useAppStore().openModal({
+                title: 'Version history',
+                component: 'VersionHistoryModal',
+                objectId: this.obj.shortId(),
+                objectType: this.shortType
+            });
+        },
         showModal(val) {
             const appStore = useAppStore();
             const editorStore = useEditorStore();

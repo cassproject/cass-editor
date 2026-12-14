@@ -171,6 +171,21 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
   "search to add" work in one click. On a framework you cannot edit none of
   them are shown.
 
+### FW-13 — Version history (read-only) (P2)
+1. On an owned framework, click the history (clock) toolbar button.
+2. Save the framework again with a changed name, then reload the history
+   (refresh button in the panel).
+3. Click the older version.
+4. Edit a competency → history button in the edit modal.
+- **Expected:** The right aside "Version history" lists the framework's saved
+  versions, newest first, each with its date and time (from the version id, or
+  `schema:dateModified`); the newest is tagged "latest". A framework saved once
+  shows its single version and says it is the only one. Selecting a version
+  shows the name, description and competency ids that version stored: the
+  older one shows the old name. If the history request fails, the panel says
+  it could not load the history and offers "Try again". The competency's
+  history opens in a modal over its edit modal, with the same list.
+
 ### FW-14 — Add competencies from text (P1)
 1. On an owned framework with nothing checked, click "add from text", paste
    three lines with the second indented by a space (or tab), and click "add".
@@ -435,6 +450,17 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
    property's display category (in the table or in "add custom … property").
 - **Expected:** The categories already used in the config are suggested, each
   once; a new category can still be typed.
+
+### CFG-08 — Property tables grouped by display category (P2)
+1. Edit a config whose framework properties use two display categories.
+2. Change one property's display category in the table.
+- **Expected:** Each property table (framework, competency, taxonomy, taxon)
+  shows a header row per category with that category's properties under it,
+  in the config's stored category order (then new categories as first used),
+  and a "No category" group last. The changed row moves to its new group
+  without saving; a category left with no properties disappears. Saving keeps
+  the stored category order (new categories after it, unused ones dropped), so
+  the groups do not reorder when the config is opened again.
 
 ---
 
