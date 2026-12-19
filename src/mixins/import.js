@@ -1018,6 +1018,7 @@ export default {
                 failure("Invalid file");
                 return;
             }
+            var me = this;
             var reader = new FileReader();
             reader.onload = function(e) {
                 var result = e["target"]["result"];
@@ -1037,14 +1038,12 @@ export default {
                     framework = data[0];
                     contextToCheck = jsonObj["@context"];
                 } else if (jsonObj["@type"]) {
-                    // Embedded structure with competencies at framework level
+                    // Embedded structure with competencies at framework level. Use the same @graph the
+                    // import sends ([framework, ...items]), so the count and the registry URL check
+                    // below see the framework too.
                     framework = jsonObj;
-                    data = [];
-                    if (jsonObj["ceterms:competencies"]) {
-                        data = jsonObj["ceterms:competencies"];
-                    } else if (jsonObj["ceasn:competencies"]) {
-                        data = jsonObj["ceasn:competencies"];
-                    }
+                    var converted = me.convertToGraphStructure(jsonObj);
+                    data = converted["@graph"] || [jsonObj];
                     contextToCheck = jsonObj["@context"];
                 } else {
                     failure("Invalid file - no @graph or @type found");
