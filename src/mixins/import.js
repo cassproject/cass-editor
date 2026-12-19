@@ -19,6 +19,65 @@ const REGISTRY_URL_FIELDS = {
     }
 };
 
+/** Keys that hold the items embedded in a CTDL-ASN framework, concept scheme, progression model or collection. */
+const EMBEDDED_ITEM_KEYS = ["ceterms:competencies", "ceasn:competencies", "skos:hasTopConcept", "ceterms:hasMember"];
+
+/** The @type of a node as one string, so a type given as an array is searched too. */
+const typeText = (node) => [].concat(node?.["@type"] ?? []).join(" ");
+
+/**
+ * cass-editor#1408: whether a JSON-LD @context is a CTDL / CTDL-ASN context. The context may be
+ * a string or an array (of URLs and inline objects); any CTDL context URL in it counts.
+ *
+ * @param {string|Array} context - The file's @context
+ * @returns {boolean}
+ */
+export function isCtdlContext(context) {
+    return [].concat(context ?? []).some((c) => typeof c === "string" &&
+        (c.includes("credreg.net/ctdl") || c.includes("purl.org/ctdl")));
+}
+
+/**
+ * cass-editor#1410: converts a CTDL-ASN object with its items embedded (for example a framework
+ * with ceterms:competencies) to the @graph form ([framework, ...items]) the CaSS server imports.
+ * Files already in @graph form, and objects of other types, are returned unchanged.
+ *
+ * @param {Object} jsonObj - The CTDL-ASN JSON-LD object
+ * @returns {Object} JSON-LD in @graph form
+ */
+export function toCtdlAsnGraph(jsonObj) {
+    if (jsonObj["@graph"]) return jsonObj;
+    const type = typeText(jsonObj);
+    const embedded = jsonObj["@type"] === "ceterms:CompetencyFramework" || jsonObj["@type"] === "ceasn:CompetencyFramework" ||
+        type.includes("ConceptScheme") || type.includes("ProgressionModel") || type.includes("Collection");
+    if (!embedded) return jsonObj;
+    const itemsKey = EMBEDDED_ITEM_KEYS.find((key) => jsonObj[key]);
+    const framework = {};
+    for (const key of Object.keys(jsonObj)) {
+        if (!EMBEDDED_ITEM_KEYS.includes(key)) framework[key] = jsonObj[key];
+    }
+    return {
+        "@context": jsonObj["@context"],
+        "@graph": [framework].concat(itemsKey ? jsonObj[itemsKey] : [])
+    };
+}
+
+/**
+ * The import kind of a CTDL-ASN graph, from the @type of its first node (the framework,
+ * concept scheme, progression model or collection); null when it has no @type.
+ *
+ * @param {Object[]} graph - The graph, framework first
+ * @returns {string|null} "ctdlasnConcept", "ctdlasnProgression", "ctdlasnCollection", "ctdlasn" or null
+ */
+export function ctdlAsnKind(graph) {
+    const type = typeText(graph?.[0]);
+    if (!type) return null;
+    if (type.includes("Concept")) return "ctdlasnConcept";
+    if (type.includes("Progression")) return "ctdlasnProgression";
+    if (type.includes("Collection")) return "ctdlasnCollection";
+    return "ctdlasn";
+}
+
 /**
  * cass-editor#1184: applies the #1423 registry URL rule to a CTDL-ASN JSON-LD @graph.
  * References to nodes in the same graph are skipped: the import keeps those links consistent,
@@ -599,63 +658,6 @@ export default {
             appStore.setFirstImport(true);
             this.analyzeImportFile();
         },
-        /**
-         * CTDL-ASN Import Fix: Convert embedded structure to @graph
-         * 
-         * The CASS backend expects CTDL-ASN files in @graph structure.
-         * However, the CTDL-ASN spec allows embedded competencies using ceterms:competencies.
-         * This function converts embedded structures to @graph before sending to backend.
-         * 
-         * Supports:
-         * - CompetencyFramework (ceterms:competencies)
-         * - ConceptScheme (skos:hasTopConcept)
-         * - ProgressionModel (skos:hasTopConcept)
-         * - Collection (ceterms:hasMember)
-         * 
-         * @param {Object} jsonObj - The CTDL-ASN JSON-LD object
-         * @returns {Object} JSON-LD in @graph structure
-         */
-        convertToGraphStructure: function(jsonObj) {
-            // If already in @graph format, return as-is
-            if (jsonObj["@graph"]) {
-                return jsonObj;
-            }
-            
-            // If embedded structure (has @type at root level)
-            if (jsonObj["@type"] && 
-                (jsonObj["@type"] === "ceterms:CompetencyFramework" || 
-                 jsonObj["@type"] === "ceasn:CompetencyFramework" ||
-                 jsonObj["@type"].indexOf("ConceptScheme") !== -1 ||
-                 jsonObj["@type"].indexOf("ProgressionModel") !== -1 ||
-                 jsonObj["@type"].indexOf("Collection") !== -1)) {
-                // Extract embedded items based on type
-                var embeddedItems = jsonObj["ceterms:competencies"] || 
-                                   jsonObj["ceasn:competencies"] ||
-                                   jsonObj["skos:hasTopConcept"] ||
-                                   jsonObj["ceterms:hasMember"] || [];
-                
-                // Build framework object (everything except the embedded items)
-                var framework = {};
-                for (var key in jsonObj) {
-                    if (Object.prototype.hasOwnProperty.call(jsonObj, key) &&
-                        key !== "ceterms:competencies" && 
-                        key !== "ceasn:competencies" &&
-                        key !== "skos:hasTopConcept" &&
-                        key !== "ceterms:hasMember") {
-                        framework[key] = jsonObj[key];
-                    }
-                }
-                
-                // Return in @graph structure: [framework, ...items]
-                return {
-                    "@context": jsonObj["@context"],
-                    "@graph": [framework].concat(embeddedItems)
-                };
-            }
-            
-            // Not a recognized structure, return unchanged
-            return jsonObj;
-        },
         analyzeImportFile: function() {
             this.analyzeImportFileAsync().catch((error) => this.reportFileReadError(error));
         },
@@ -993,21 +995,14 @@ export default {
             });
         },
         /**
-         * CTDL-ASN Detection Fix (PR #1408)
-         * 
-         * Analyzes CTDL-ASN JSON-LD files for import detection.
-         * 
-         * Fixes applied:
-         * 1. Context array handling - Accepts both string and array @context per JSON-LD spec
-         * 2. Embedded structure support - Handles ceterms:competencies alongside @graph
-         * 
-         * Supports multiple CTDL-ASN structures:
-         * - Standard @graph: { "@context": ..., "@graph": [framework, ...competencies] }
-         * - Embedded: { "@context": ..., "@type": "Framework", "ceterms:competencies": [...] }
-         * 
+         * Reads a JSON-LD file and reports its graph and CTDL-ASN kind: success(graph, kind), where
+         * kind is null when the file is not CTDL-ASN. The @context may be a string or an array
+         * (#1408), and a framework may embed its competencies instead of listing them in @graph
+         * (#1410); the graph is then the [framework, ...items] graph the import sends.
+         *
          * @param {File} file - The file to analyze
-         * @param {Function} success - Callback with (data, ctdlType) on success
-         * @param {Function} failure - Callback with error message on failure
+         * @param {Function} success - Called with (graph, kind)
+         * @param {Function} failure - Called with an error message
          */
         analyzeJsonLdFramework: function(file, success, failure) {
             if (file == null) {
@@ -1018,92 +1013,15 @@ export default {
                 failure("Invalid file");
                 return;
             }
-            var me = this;
             var reader = new FileReader();
-            reader.onload = function(e) {
-                var result = e["target"]["result"];
-                var jsonObj = JSON.parse(result);
-                
-                var data;
-                var framework;
-                var contextToCheck;
-                
-                // FIX #2: Handle both @graph and embedded structures
-                // The CTDL-ASN spec allows both formats:
-                // - @graph: Standard JSON-LD named graph structure
-                // - Embedded: Framework with ceterms:competencies array
-                if (jsonObj["@graph"]) {
-                    // Standard @graph structure
-                    data = jsonObj["@graph"];
-                    framework = data[0];
-                    contextToCheck = jsonObj["@context"];
-                } else if (jsonObj["@type"]) {
-                    // Embedded structure with competencies at framework level. Use the same @graph the
-                    // import sends ([framework, ...items]), so the count and the registry URL check
-                    // below see the framework too.
-                    framework = jsonObj;
-                    var converted = me.convertToGraphStructure(jsonObj);
-                    data = converted["@graph"] || [jsonObj];
-                    contextToCheck = jsonObj["@context"];
-                } else {
+            reader.onload = (e) => {
+                var jsonObj = JSON.parse(e["target"]["result"]);
+                if (!jsonObj["@graph"] && !jsonObj["@type"]) {
                     failure("Invalid file - no @graph or @type found");
                     return;
                 }
-                
-                // FIX #1: Normalize context (handle both string and array)
-                // Per JSON-LD spec, @context can be:
-                // - A string: "https://credreg.net/ctdl/schema/context/json"
-                // - An array: ["https://...", {...}]
-                // Previous code only checked for exact string match
-                var context = contextToCheck;
-                var contextString = "";
-                var hasCtdlContext = false;
-                
-                if (Array.isArray(context)) {
-                    // Context is an array - check first element and search all elements
-                    contextString = context[0];
-                    hasCtdlContext = context.some(function(c) {
-                        if (typeof c === 'string') {
-                            return c.indexOf('credreg.net/ctdl') !== -1 || 
-                                   c.indexOf('credreg.net/ctdlasn') !== -1 ||
-                                   c.indexOf('purl.org/ctdl') !== -1;
-                        }
-                        return false;
-                    });
-                } else if (typeof context === 'string') {
-                    // Context is a string - use directly
-                    contextString = context;
-                    hasCtdlContext = context.indexOf('credreg.net/ctdl') !== -1 || 
-                                    context.indexOf('credreg.net/ctdlasn') !== -1 ||
-                                    context.indexOf('purl.org/ctdl') !== -1;
-                }
-                
-                // Check if this is a CTDL-ASN file
-                // Support both old (credreg.net) and new (purl.org) CTDL contexts
-                if (hasCtdlContext || 
-                    contextString === "http://credreg.net/ctdlasn/schema/context/json" || 
-                    contextString === "http://credreg.net/ctdl/schema/context/json" ||
-                    contextString === "https://credreg.net/ctdlasn/schema/context/json" || 
-                    contextString === "https://credreg.net/ctdl/schema/context/json") {
-                    var typeString = framework["@type"];
-                    if (!typeString) {
-                        success(data, null);
-                        return;
-                    }
-                    
-                    // Determine specific CTDL-ASN type
-                    if (typeString.indexOf("Concept") !== -1) {
-                        success(data, "ctdlasnConcept");
-                    } else if (typeString.indexOf("Progression") !== -1) {
-                        success(data, "ctdlasnProgression");
-                    } else if (typeString.indexOf("Collection") !== -1) {
-                        success(data, "ctdlasnCollection");
-                    } else {
-                        success(data, "ctdlasn");
-                    }
-                } else {
-                    success(data, null);
-                }
+                var data = jsonObj["@graph"] || toCtdlAsnGraph(jsonObj)["@graph"] || [jsonObj];
+                success(data, isCtdlContext(jsonObj["@context"]) ? ctdlAsnKind(data) : null);
             };
             reader.readAsText(file, "UTF-8");
         },
@@ -1569,101 +1487,78 @@ export default {
                 }, false, me.repo);
         },
         /**
-         * Import CTDL-ASN JSON-LD file
-         * 
-         * Converts embedded structures to @graph before sending to backend.
-         * This works around backend limitation that only accepts @graph format.
-         * 
-         * @param {Object} importData - Optional pre-loaded data (for URL imports)
-         * @returns {Promise} Resolves when import completes
+         * Imports a CTDL-ASN JSON-LD file (or, for URL imports, its parsed JSON) through the server's
+         * ctdlasn endpoint. The file is read and sent as data, so an embedded structure can be
+         * converted to @graph first (#1410).
+         *
+         * @param {Object} importData - Parsed JSON-LD for URL imports; omitted for file imports
+         * @returns {Promise} Resolves when the import completes
          */
-        importJsonLd: function(importData) {
+        importJsonLd: async function(importData) {
+            let jsonData = importData;
+            if (jsonData == null) {
+                try {
+                    jsonData = JSON.parse(await this.importFile[0].text());
+                } catch (error) {
+                    const appStore = useAppStore();
+                    appStore.setImportTransition('process');
+                    appStore.addImportError("Could not read the JSON file: " + error);
+                    throw error;
+                }
+            }
             return new Promise((resolve, reject) => {
                 var appStore = useAppStore();
                 appStore.setImportTransition('process');
-                let me = this;
-
-                // Sends the file's JSON-LD to the server, after converting an embedded structure to @graph
-                var sendData = function(jsonData) {
-                    // CTDL-ASN Import Fix: Convert embedded to @graph before sending to backend
-                    var convertedData = me.convertToGraphStructure(jsonData);
-                    var formData = new FormData();
-                    formData.append('data', JSON.stringify(convertedData));
-                    var identity = EcIdentityManager.default.ids[0];
-                    if (identity != null) {
-                        formData.append('owner', identity.ppk.toPk().toPem());
-                    }
-                    appStore.setImportAllowCancel(true);
-                    appStore.setImportFramework(null);
-                    EcRemote.postInner(me.repo.selectedServer, "ctdlasn", formData, null, async function(data) {
-                        var appStore = useAppStore();
-                        appStore.setImportAllowCancel(false);
-                        var framework;
-                        if (EcRepository.cache) {
-                            delete EcRepository.cache[data];
-                        }
-                        if (me.conceptMode || me.progressionMode) {
-                            framework = await EcConceptScheme.get(data);
-                        } else {
-                            framework = await EcFramework.get(data);
-                            appStore.setImportFramework(framework);
-                        }
-                        useEditorStore().setFramework(framework);
-                        appStore.setImportFramework(framework);
-                        me.spitEvent("importFinished", framework.shortId(), "importPage");
-                        if (me.importFile != null) {
-                            me.importFile.splice(0, 1);
-                        }
-                        if (me.importFile && me.importFile.length > 0) {
-                            me.firstImport = false;
-                            me.analyzeImportFile();
-                        } else {
-                            me.importSuccess();
-                            resolve();
-                        }
-                    }, function(failure) {
-                        var appStore = useAppStore();
-                        appStore.setImportTransition('process');
-                        appStore.setImportStatus("Import failed. Check your import file for any errors.");
-                        appLog(failure.statusText);
-                        appStore.addImportError(failure);
-                        reject(failure.statusText);
-                    }).catch((err) => {
-                        var appStore = useAppStore();
-                        appStore.setImportTransition('process');
-                        appStore.setImportStatus("Import failed. Check your import file for any errors.");
-                        appLog(err);
-                        appStore.addImportError(err);
-                        reject(err);
-                    });
-                };
-
-                if (importData != null && importData !== undefined) {
-                    // URL import - data already parsed
-                    sendData(importData);
-                } else {
-                    // File upload - read and parse it first, so an embedded structure can be converted too
-                    var file = this.importFile[0];
-                    var reader = new FileReader();
-                    reader.onload = function(e) {
-                        var jsonData;
-                        try {
-                            jsonData = JSON.parse(e.target.result);
-                        } catch (error) {
-                            appStore.setImportTransition('process');
-                            appStore.addImportError("Failed to parse JSON file: " + error);
-                            reject(new Error("Failed to parse JSON file: " + error));
-                            return;
-                        }
-                        sendData(jsonData);
-                    };
-                    reader.onerror = function() {
-                        appStore.setImportTransition('process');
-                        appStore.addImportError("Failed to read file");
-                        reject(new Error("Failed to read file"));
-                    };
-                    reader.readAsText(file, "UTF-8");
+                var formData = new FormData();
+                formData.append('data', JSON.stringify(toCtdlAsnGraph(jsonData)));
+                var identity = EcIdentityManager.default.ids[0];
+                if (identity != null) {
+                    formData.append('owner', identity.ppk.toPk().toPem()); 
                 }
+                let me = this;
+                appStore.setImportAllowCancel(true);
+                appStore.setImportFramework(null);
+                EcRemote.postInner(this.repo.selectedServer, "ctdlasn", formData, null, async function(data) {
+                    var appStore = useAppStore();
+                    appStore.setImportAllowCancel(false);
+                    var framework;
+                    if (EcRepository.cache) {
+                        delete EcRepository.cache[data];
+                    }
+                    if (me.conceptMode || me.progressionMode) {
+                        framework = await EcConceptScheme.get(data);
+                    } else {
+                        framework = await EcFramework.get(data);
+                        appStore.setImportFramework(framework);
+                    }
+                    useEditorStore().setFramework(framework);
+                    appStore.setImportFramework(framework);
+                    me.spitEvent("importFinished", framework.shortId(), "importPage");
+                    if (me.importFile != null) {
+                        me.importFile.splice(0, 1);
+                    }
+                    if (me.importFile && me.importFile.length > 0) {
+                        me.firstImport = false;
+                        me.analyzeImportFile();
+                    } else {
+                        me.importSuccess();
+                        resolve();
+                    }
+                }, function(failure) {
+                    var appStore = useAppStore();
+                    appStore.setImportTransition('process');
+                    appStore.setImportStatus("Import failed. Check your import file for any errors.");
+                    appLog(failure.statusText);
+                    appStore.addImportError(failure);
+                    reject(failure.statusText);
+                }).catch((err) => {
+                    var appStore = useAppStore();
+                    appStore.setImportTransition('process');
+                    appStore.setImportStatus("Import failed. Check your import file for any errors.");
+                    appLog(err);
+                    appStore.addImportError(err);
+                    reject(err);
+                });
                 if (me.conceptMode || me.progressionMode) {
                     if (me.importFileType === 'ctdlasnjsonldprogression') {
                         appStore.setImportStatus("Importing Progression Model");
