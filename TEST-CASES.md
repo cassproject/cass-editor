@@ -280,9 +280,13 @@ Priorities: **P0** = must pass before release, **P1** = core functionality,
 
 ### IMP-05 — Import CTDL-ASN / ASN JSON file (P1)
 1. "File Import" with a `.json` CTDL-ASN graph export, then with an ASN export.
-2. "File Import" with a CASE JSON file.
+2. "File Import" with a CTDL-ASN file whose `@context` is an array, and with
+   one whose competencies are embedded in the framework
+   (`ceterms:competencies`) instead of listed in `@graph`.
+3. "File Import" with a CASE JSON file.
 - **Expected:** Detected format is shown; import completes; hierarchy matches
-  the source. CASE frameworks import from a CASE server (Remote Server, IMP-07),
+  the source. The `@context` array and embedded forms are detected and import
+  like a graph export (#1408, #1410). CASE frameworks import from a CASE server (Remote Server, IMP-07),
   not from a file: a CASE JSON file is rejected with a clear message.
 
 ### IMP-06 — Paste Text import (P2)
