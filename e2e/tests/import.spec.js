@@ -94,6 +94,23 @@ async function expectStoredGraph(app, source, name, ownerPem) {
     return framework;
 }
 
+/**
+ * Imports contents (a CTDL-ASN JSON-LD file for source, built by ctdlAsnGraph) through File Import,
+ * and checks the detection, the preview and what CaSS stored.
+ */
+async function expectJsonLdFileImport({ app, page, account, testInfo }, source, name, contents) {
+    const file = writeFixture(testInfo, 'framework.json', contents);
+    await openImport(app, page, account, 'File Import');
+    await uploadFile(page, file);
+    await expect(page.locator('#import-status')).toContainText('1 Framework and 4 Competencies Detected.');
+    await expect(page.locator('.import-errors-container')).toHaveCount(0);
+    await button(page.locator('#import-from-file'), 'Import').click();
+
+    await expect(status(page).getByText('Import success, 4 competencies ready to edit.')).toBeVisible({ timeout: 60_000 });
+    await expectHierarchy(preview(page), source, name);
+    await expectStoredGraph(app, source, name, await app.publicKey());
+}
+
 /** Waits for an object to be searchable, so the editor's duplicate checks can find it. */
 const waitIndexed = (app, id) => app.waitIndexed(`@id:"${id}"`);
 
@@ -323,49 +340,23 @@ test.describe('IMP-05 import CTDL-ASN / ASN / CASE files @P1', () => {
     test('IMP-05 CTDL-ASN JSON-LD @P1', async ({ app, page, account }, testInfo) => {
         const name = unique('CTDL-ASN JSON-LD');
         const source = ctdlAsnGraph(name);
-        const file = writeFixture(testInfo, 'framework.json', source.graph);
-        await openImport(app, page, account, 'File Import');
-        await uploadFile(page, file);
         // The detected format name is not shown: see the known-bug test 'IMP-05 the detected format is shown'.
-        await expect(page.locator('#import-status')).toContainText('1 Framework and 4 Competencies Detected.');
-        await button(page.locator('#import-from-file'), 'Import').click();
-
-        await expect(status(page).getByText('Import success, 4 competencies ready to edit.')).toBeVisible({ timeout: 60_000 });
-        await expectHierarchy(preview(page), source, name);
-        await expectStoredGraph(app, source, name, await app.publicKey());
+        await expectJsonLdFileImport({ app, page, account, testInfo }, source, name, source.graph);
     });
 
     test('IMP-05 CTDL-ASN JSON-LD with an @context array (#1408) @P1', async ({ app, page, account }, testInfo) => {
         const name = unique('CTDL-ASN context array');
         const source = ctdlAsnGraph(name);
-        source.graph['@context'] = ['https://credreg.net/ctdlasn/schema/context/json', { '@language': 'en-us' }];
-        const file = writeFixture(testInfo, 'framework.json', source.graph);
-        await openImport(app, page, account, 'File Import');
-        await uploadFile(page, file);
-        await expect(page.locator('#import-status')).toContainText('1 Framework and 4 Competencies Detected.');
-        await expect(page.locator('.import-errors-container')).toHaveCount(0);
-        await button(page.locator('#import-from-file'), 'Import').click();
-
-        await expect(status(page).getByText('Import success, 4 competencies ready to edit.')).toBeVisible({ timeout: 60_000 });
-        await expectHierarchy(preview(page), source, name);
-        await expectStoredGraph(app, source, name, await app.publicKey());
+        const file = { ...source.graph, '@context': ['https://credreg.net/ctdlasn/schema/context/json', { '@language': 'en-us' }] };
+        await expectJsonLdFileImport({ app, page, account, testInfo }, source, name, file);
     });
 
     test('IMP-05 CTDL-ASN JSON-LD with the competencies embedded in the framework (#1410) @P1', async ({ app, page, account }, testInfo) => {
         const name = unique('CTDL-ASN embedded');
         const source = ctdlAsnGraph(name);
         const [framework, ...competencies] = source.graph['@graph'];
-        const embedded = { '@context': source.graph['@context'], ...framework, 'ceterms:competencies': competencies };
-        const file = writeFixture(testInfo, 'framework.json', embedded);
-        await openImport(app, page, account, 'File Import');
-        await uploadFile(page, file);
-        await expect(page.locator('#import-status')).toContainText('1 Framework and 4 Competencies Detected.');
-        await expect(page.locator('.import-errors-container')).toHaveCount(0);
-        await button(page.locator('#import-from-file'), 'Import').click();
-
-        await expect(status(page).getByText('Import success, 4 competencies ready to edit.')).toBeVisible({ timeout: 60_000 });
-        await expectHierarchy(preview(page), source, name);
-        await expectStoredGraph(app, source, name, await app.publicKey());
+        const file = { '@context': source.graph['@context'], ...framework, 'ceterms:competencies': competencies };
+        await expectJsonLdFileImport({ app, page, account, testInfo }, source, name, file);
     });
 
     test('IMP-05 the detected format is shown (known bug: only the counts are shown) @P1', async ({ app, page, account }, testInfo) => {
