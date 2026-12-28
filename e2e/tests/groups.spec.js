@@ -221,6 +221,55 @@ test.describe('Users & groups', () => {
         expect(problems(console)).toEqual([]);
     });
 
+    test('GRP-01 creating a group does not block the page, and works without native key generation @P1', async ({ app, page, account }) => {
+        await openGroups(app, page, account);
+        await page.evaluate(() => {
+            EcPpk.generateKey = () => { throw new Error('generateKey blocks the page'); };
+            // An http:// page has no crypto.subtle, so the key is made in web workers (public/forge/prime.worker.js).
+            // Hidden only while forge picks how to make the key: the rest of the page still signs with it.
+            const generateKeyAsync = EcPpk.generateKeyAsync;
+            EcPpk.generateKeyAsync = (...args) => {
+                Object.defineProperty(crypto, 'subtle', { value: undefined, configurable: true });
+                try {
+                    return generateKeyAsync.apply(EcPpk, args);
+                } finally {
+                    delete crypto.subtle;
+                }
+            };
+            const RealWorker = Worker;
+            window.keyWorkers = 0;
+            window.Worker = class extends RealWorker {
+                constructor(url, options) {
+                    super(url, options);
+                    if (String(url).includes('prime.worker')) window.keyWorkers++;
+                }
+            };
+        });
+        await createGroupButton(page).click();
+        await expect(nameHeading(page)).toHaveText('New User Group', { timeout: 90_000 });
+        expect(await page.evaluate(() => window.keyWorkers)).toBeGreaterThan(0);
+    });
+
+    test('GRP-01 a key that never arrives ends in a message, and creating can be tried again @P1', async ({ app, page, account }) => {
+        await openGroups(app, page, account);
+        await page.evaluate(() => {
+            const realGenerate = EcPpk.generateKeyAsync;
+            const realSetTimeout = window.setTimeout;
+            window.setTimeout = (callback, ms, ...args) => realSetTimeout(callback, ms === 120000 ? 500 : ms, ...args);
+            EcPpk.generateKeyAsync = () => new Promise(() => {});
+            window.restoreKeys = () => {
+                EcPpk.generateKeyAsync = realGenerate;
+                window.setTimeout = realSetTimeout;
+            };
+        });
+        await createGroupButton(page).click();
+        await expect(page.getByRole('alert')).toContainText('The group could not be created');
+        await page.evaluate(() => window.restoreKeys());
+        await createGroupButton(page).click();
+        await expect(nameHeading(page)).toHaveText('New User Group');
+        await expect(page.getByRole('alert')).toHaveCount(0);
+    });
+
     test.describe('GRP-02 edit group', () => {
         test('name length limit @P1', async ({ app, page, account }) => {
             await openGroups(app, page, account);

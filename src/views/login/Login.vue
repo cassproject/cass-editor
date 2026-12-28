@@ -96,6 +96,7 @@
 
 import {cassApi} from '../../mixins/cassApi';
 import {useUserStore} from '@/stores/user';
+import {generateKey} from '@/utils/keys';
 import {useFeaturesEnabledStore} from '@/stores/featuresEnabled';
 
 export default {
@@ -232,11 +233,16 @@ export default {
             appLog("Finding linked person for identity...");
             window.EcPerson.getByPk(window.repo, window.EcIdentityManager.default.ids[0].ppk.toPk(), this.findLinkedPersonPersonSearchSuccess, this.findLinkedPersonPersonSearchFailure);
         },
-        handleCreateAccountFetchIdentitySuccess: function() {
+        handleCreateAccountFetchIdentitySuccess: async function() {
             appLog("Creating new account identity object...");
             let ident = new EcIdentity();
             ident.displayName = this.loginCredentials.name;
-            ident.ppk = EcPpk.generateKey();
+            try {
+                ident.ppk = await generateKey();
+            } catch (e) {
+                this.handleAttemptLoginFetchIdentityFailureNoCreateAccountCheck(e.message);
+                return;
+            }
             EcIdentityManager.default.addIdentity(ident);
             EcIdentityManager.default.saveContacts();
             EcIdentityManager.default.saveIdentities();

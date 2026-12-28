@@ -4,6 +4,12 @@
         class="cass-users-and-groups">
         <div class="section">
             <div class="container">
+                <div
+                    v-if="createGroupError"
+                    class="notification is-danger is-light"
+                    role="alert">
+                    {{ createGroupError }}
+                </div>
                 <div class="columns is-mobile is-multiline">
                     <!-- desktop vs of navigation -->
                     <div class="column is-narrow is-hidden-touch">
@@ -726,6 +732,7 @@ import CassDropdownItem from '@/components/DropdownItem';
 import ModalTemplate from '@/components/modalContent/ModalTemplate.vue';
 import {cassUtil} from '@/mixins/cassUtil';
 import {useUserStore} from '@/stores/user';
+import {generateKey} from '@/utils/keys';
 
 export default {
     name: 'UserGroupEditor',
@@ -740,6 +747,7 @@ export default {
         GROUP_SEARCH_SIZE: 10000,
         PERSON_SEARCH_SIZE: 10000,
         userGroupBusy: false,
+        createGroupError: '',
         currentUserGroup: {},
         currentUserGroupId: '',
         currentUserGroupNeedsRekey: false,
@@ -1088,8 +1096,9 @@ export default {
                 }
             } else this.showGroupDetailsById(this.currentUserGroupId);
         },
-        createNewUserGroup(parentGroupId) {
+        async createNewUserGroup(parentGroupId) {
             this.userGroupBusy = true;
+            this.createGroupError = '';
             this.currentUserGroupIsNewGroup = true;
             let newUserGroup = new EcOrganization();
             newUserGroup.generateId(window.repo.selectedServer);
@@ -1105,13 +1114,16 @@ export default {
                 let parentGroup = this.userGroupMap[parentGroupId];
                 parentGroupLineage = this.buildUserGroupLineage(parentGroup, null);
             }
-            // Vue wasn't updating the this.userGroupBusy before it got busy generating the key.  Putting this timeout here
-            // to let it 'catch up'.  Seems to be 'work' ok.
-            setTimeout(() => {
-                newUserGroup.addOrgKey(EcPpk.generateKey());
+            try {
+                newUserGroup.addOrgKey(await generateKey());
                 this.showGroupDetails(newUserGroup, parentGroupLineage);
+            } catch (e) {
+                appError(e);
+                this.currentUserGroupIsNewGroup = false;
+                this.createGroupError = 'The group could not be created: ' + e.message;
+            } finally {
                 this.userGroupBusy = false;
-            }, 300);
+            }
         },
         appendGroupSubGroupIdsToArray(groupId, subGroupArray) {
             let ugdo = this.userGroupDisplayMap[groupId];
