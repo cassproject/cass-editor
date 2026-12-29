@@ -49,6 +49,33 @@ async function serveFakePlugin(page, { pluginUrl, scope, name, category, launchN
     }));
 }
 
+/**
+ * A page on another site that asks for the user's identity the way a plugin does, and records
+ * whether it gets one.
+ */
+async function serveOtherSitePage(page, url) {
+    await page.route(url, (route) => route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><html><body><h1 id="other-title">Other site</h1><pre id="received"></pre>
+<script>
+  setInterval(() => parent.postMessage({ message: 'waiting' }, '*'), 250);
+  window.addEventListener('message', (e) => {
+    document.getElementById('received').textContent = String(e.data);
+  });
+</script></body></html>`,
+    }));
+}
+
+/** Adds a plugin by URL in the plugin manager (saved plugins start enabled). */
+async function addPlugin(page, pluginUrl, name) {
+    await page.getByTitle('Add New Plugin').click();
+    await page.locator('#plugin-manager input[type=url]').fill(pluginUrl);
+    await page.getByText('load manifest data', { exact: true }).click();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await page.getByText('save plugin', { exact: true }).click();
+    await expect(pluginRow(page, pluginUrl)).toBeVisible();
+}
+
 const sideNav = (page) => page.locator('#app-side-nav-bar');
 const pluginRow = (page, url) => page.locator('#plugin-manager tbody tr').filter({ hasText: url });
 
@@ -142,5 +169,29 @@ test.describe('PLG-01 plugin manager', () => {
         expect(await page.evaluate(() => localStorage.getItem('cassAuthoringToolLocalPlugins'))).not.toContain(pluginUrl);
 
         expect(problems(console), 'console errors / Vue warnings').toEqual([]);
+    });
+
+    test('PLG-01 only pages from the plugin\'s own site receive the user\'s identity @P2', async ({ app, page, account }) => {
+        const pluginUrl = `${EDITOR_ORIGIN}/__e2e_moving_plugin/`;
+        const scope = `${EDITOR_ORIGIN}/__e2e_moving_plugin/app/`;
+        const otherPage = 'https://other-site.example/landing.html';
+        const launchName = 'E2E Moving Launch';
+        await app.login(account, '/pluginManager');
+        await serveFakePlugin(page, { pluginUrl, scope, name: 'E2E Moving Plugin', category: 'E2E Moving', launchName });
+        // The plugin's page moves on to a page on another site.
+        await page.route(`${scope}index.html**`, (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><html><body><script>location.href = ${JSON.stringify(otherPage)};</script></body></html>`,
+        }));
+        await serveOtherSitePage(page, otherPage);
+        await addPlugin(page, pluginUrl, 'E2E Moving Plugin');
+
+        await sideNav(page).getByText(launchName, { exact: true }).click();
+        await expect(page).toHaveURL(/#\/pluginContainer/, { timeout: 60_000 });
+        const frame = page.frameLocator('iframe#pluginFrame');
+        await expect(frame.locator('#other-title')).toHaveText('Other site');
+        // It keeps asking for a few seconds; nothing is sent to it.
+        await page.waitForTimeout(3000);
+        await expect(frame.locator('#received')).toBeEmpty();
     });
 });

@@ -19,6 +19,8 @@
             <div :class="[{'is-active': !pluginBusy}]">
                 <iframe
                     id="pluginFrame"
+                    ref="pluginFrame"
+                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
                     :src="iFrameSource"
                     @load="handlePluginFrameLoaded" />
             </div>
@@ -85,20 +87,36 @@ export default {
                 appLog('Cannot determine launch plugin');
             }
         },
-        sendIdentityToPlugin(origin) {
+        // The origin of the plugin being shown, from its launch URL.
+        pluginOrigin() {
+            if (!this.pluginToLaunch || !this.pluginToLaunch.launchUrl) return null;
+            try {
+                return new URL(this.pluginToLaunch.launchUrl, window.location.href).origin;
+            } catch (e) {
+                return null;
+            }
+        },
+        sendIdentityToPlugin() {
+            const frame = this.$refs.pluginFrame;
+            const origin = this.pluginOrigin();
+            const identity = EcIdentityManager.default.ids[0];
+            if (!frame || !frame.contentWindow || !origin || !identity) return;
             appLog('Sending "' + this.INIT_IDENTITY_ACTION + '" message to plugin');
             let messageObj = {
                 action: this.INIT_IDENTITY_ACTION,
                 serverParm: window.repo.selectedServer,
-                nameParm: EcIdentityManager.default.ids[0].displayName,
-                pemParm: EcIdentityManager.default.ids[0].ppk.toPem()
+                nameParm: identity.displayName,
+                pemParm: identity.ppk.toPem()
             };
-            document.getElementsByTagName('iframe')[0].contentWindow.postMessage(JSON.stringify(messageObj), origin);
+            // Delivered only while the frame is still showing a page from the plugin's origin.
+            frame.contentWindow.postMessage(JSON.stringify(messageObj), origin);
         },
         handlePluginFrameMessage(msg) {
-            if (msg && msg.data && msg.data.message) {
-                if (msg.data.message.equals(this.WAITING_MESSAGE)) this.sendIdentityToPlugin(msg.origin);
-            }
+            if (!msg || !msg.data || msg.data.message !== this.WAITING_MESSAGE) return;
+            // Answer only the plugin's own frame, on a page from the plugin's origin.
+            const frame = this.$refs.pluginFrame;
+            if (!frame || msg.source !== frame.contentWindow || msg.origin !== this.pluginOrigin()) return;
+            this.sendIdentityToPlugin();
         },
         handlePluginFrameLoaded() {
             this.pluginBusy = false;
