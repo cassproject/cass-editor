@@ -243,6 +243,7 @@
 
 <script>
 import {useUserStore} from '@/stores/user';
+import {generateKey} from '@/utils/keys';
 import {useFeaturesEnabledStore} from '@/stores/featuresEnabled';
 export default {
     name: 'LegacyLogin',
@@ -422,11 +423,16 @@ export default {
             this.linkedPerson = p;
             EcRepository.save(p, this.handleCreatePersonSuccess, this.handleAttemptLoginFetchIdentityFailure);
         },
-        handleCreateAccountFetchIdentitySuccess() {
+        async handleCreateAccountFetchIdentitySuccess() {
             appLog("Creating new account identity object...");
             let ident = new EcIdentity();
             ident.displayName = this.createLinkPersonName;
-            ident.ppk = EcPpk.generateKey();
+            try {
+                ident.ppk = await generateKey();
+            } catch (e) {
+                this.handleAttemptLoginFetchIdentityFailure(e.message);
+                return;
+            }
             EcIdentityManager.default.addIdentity(ident);
             EcIdentityManager.default.saveContacts();
             EcIdentityManager.default.saveIdentities();
