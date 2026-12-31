@@ -1,0 +1,1 @@
+async function e(){let e,t=new Promise((t,n)=>{e=setTimeout(()=>n(Error(`Creating a key took too long. Please try again.`)),12e4)});try{return await Promise.race([EcPpk.generateKeyAsync(),t])}finally{clearTimeout(e)}}export{e as t};
